@@ -28,7 +28,7 @@ class UserController extends Controller
     {
         $this->authorize('create', User::class);
 
-        return Inertia::render('Admin/Users/Form', ['user' => null, 'roles' => $this->assignableRoles()]);
+        return Inertia::render('Admin/Users/Form', ['user' => null, 'roles' => $this->roleOptions()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -62,7 +62,7 @@ class UserController extends Controller
                 'roles' => $user->roles()->pluck('name'),
                 'is_self' => $request->user()->is($user),
             ],
-            'roles' => $this->assignableRoles(),
+            'roles' => $this->roleOptions(),
         ]);
     }
 
@@ -144,5 +144,18 @@ class UserController extends Controller
         return Role::query()->where('name', '!=', 'super-admin')->with('permissions')->orderBy('name')->get()
             ->filter(fn (Role $role) => $role->permissions->every(fn ($p) => $actor->can($p->name)))
             ->pluck('name')->values();
+    }
+
+    /**
+     * The form's role checkboxes: built-in roles show their translated name, roles the owner created
+     * show the name they were given.
+     *
+     * @return list<array{name: string, label: string}>
+     */
+    private function roleOptions(): array
+    {
+        return $this->assignableRoles()
+            ->map(fn (string $name) => ['name' => $name, 'label' => UsersTable::roleLabel($name)])
+            ->all();
     }
 }

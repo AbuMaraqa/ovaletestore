@@ -23,7 +23,10 @@ const props = defineProps<{
         invoice: { number: string; url: string } | null;
         label_url: string;
         sales_order_url: string | null;
-        items: { id: number; name: string; variant_label: string | null; sku: string | null; quantity: number; unit_price: string; line_total: string }[];
+        items: {
+            id: number; name: string; variant_label: string | null; sku: string | null; quantity: number; unit_price: string; line_total: string;
+            image: string | null; product_url: string | null;
+        }[];
         notes: { id: number; body: string; author: string | null; date: string }[];
     };
 }>();
@@ -87,8 +90,15 @@ async function submit(): Promise<void> {
                         <tbody>
                             <tr v-for="item in order.items" :key="item.id">
                                 <td>
-                                    <p class="font-medium text-mono">{{ item.name }}</p>
-                                    <p v-if="item.variant_label || item.sku" class="text-xs text-secondary-foreground">{{ [item.variant_label, item.sku].filter(Boolean).join(' · ') }}</p>
+                                    <div class="flex min-w-56 items-center gap-3">
+                                        <img v-if="item.image" :src="item.image" alt="" class="size-14 shrink-0 rounded-lg border border-border bg-white object-contain" loading="lazy" width="56" height="56" />
+                                        <span v-else class="flex size-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><KtIcon name="picture" /></span>
+                                        <div class="min-w-0">
+                                            <Link v-if="item.product_url" :href="item.product_url" class="font-medium text-mono hover:text-primary hover:underline">{{ item.name }}</Link>
+                                            <p v-else class="font-medium text-mono">{{ item.name }}</p>
+                                            <p v-if="item.variant_label || item.sku" class="text-xs text-secondary-foreground">{{ [item.variant_label, item.sku].filter(Boolean).join(' · ') }}</p>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="text-center tabular-nums">{{ item.quantity }}</td>
                                 <td class="text-end" dir="ltr">{{ item.unit_price }}</td>

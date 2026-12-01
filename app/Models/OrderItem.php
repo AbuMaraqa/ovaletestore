@@ -30,4 +30,18 @@ class OrderItem extends Model
     {
         return $this->belongsTo(Product::class)->withTrashed();
     }
+
+    /** @return BelongsTo<ProductVariant, $this> null once the variant is deleted (the snapshot stays) */
+    public function variant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
+
+    /** Thumbnail of what was bought now: the variant's own image, else the product's first photo. */
+    public function thumbUrl(): ?string
+    {
+        $media = $this->variant?->getFirstMedia('image') ?? $this->product?->getFirstMedia('gallery');
+
+        return $media ? ($media->hasGeneratedConversion('thumb') ? $media->getUrl('thumb') : $media->getUrl()) : null;
+    }
 }

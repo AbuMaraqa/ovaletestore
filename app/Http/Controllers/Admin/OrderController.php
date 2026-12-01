@@ -40,7 +40,7 @@ class OrderController extends Controller
     public function show(Request $request, Order $order): Response
     {
         $this->authorize('view', $order);
-        $order->load(['items', 'notes.author', 'salesRep:id,name', 'user:id,name']);
+        $order->load(['items.product.media', 'items.variant.media', 'notes.author', 'salesRep:id,name', 'user:id,name']);
         $user = $request->user();
 
         return Inertia::render('Admin/Orders/Show', [
@@ -82,6 +82,9 @@ class OrderController extends Controller
                     'name' => $i->name,
                     'variant_label' => $i->variant_label,
                     'sku' => $i->sku,
+                    'image' => $i->thumbUrl(),
+                    'product_url' => $i->product && ! $i->product->trashed() && $user->can('products.update')
+                        ? route('admin.products.edit', $i->product_id) : null,
                     'quantity' => $i->quantity,
                     'unit_price' => Money::format($i->unit_price, $order->currency),
                     'line_total' => Money::format($i->line_total, $order->currency),

@@ -72,7 +72,7 @@ it('adds paragraphs to raw WordPress text like wpautop before splitting the lang
     $this->artisan('woo:restore-descriptions', ['file' => $file])->assertSuccessful();
     $product = Product::query()->with('translations')->sole();
 
-    expect($product->translate('ar')->description)->toBe("<p><strong>كريما طبخ</strong></p><p>كريما للطبخ.<br />مثالية للصوصات.</p>")
+    expect($product->translate('ar')->description)->toBe('<p><strong>كريما طبخ</strong></p><p>كريما للطبخ.<br />مثالية للصوصات.</p>')
         ->and($product->translate('en')->description)->toContain('Cream for cooking.')->not->toContain('كريما');
 
     unlink($file);
