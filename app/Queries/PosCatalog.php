@@ -65,6 +65,7 @@ class PosCatalog
                     'name' => (string) $product->name,
                     'variant' => $variant->terms->isNotEmpty() ? $variant->label() : null,
                     'sku' => $variant->sku,
+                    'barcode' => $variant->barcode,
                     'price' => $price,
                     'price_formatted' => Money::format($price),
                     'on_sale' => $variant->isOnSale(),

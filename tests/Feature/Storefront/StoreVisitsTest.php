@@ -3,6 +3,7 @@
 use App\Models\StoreVisit;
 use App\Support\Analytics\StoreVisits;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 /** Internal traffic counter (shetabit/visitor + TrackStoreVisit) and its report (StoreVisits). */
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -11,6 +12,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebK
 beforeEach(function () {
     $this->withoutDefer();
     Cache::flush();
+    Cache::store('file')->flush(); // reports are cached in the file store
 });
 
 it('counts a real page view and keeps nothing personal', function () {
@@ -93,4 +95,26 @@ it('prunes page views older than about 13 months', function () {
     $this->artisan('model:prune', ['--model' => [StoreVisit::class]])->assertSuccessful();
 
     expect(StoreVisit::query()->count())->toBe(1);
+});
+
+it('never leaves the page blank: a failing report becomes an error status (and is logged)', function () {
+    Schema::drop(config('visitor.table_name'));
+
+    expect(app(StoreVisits::class)->report(28))->toBe(['status' => 'error', 'source' => 'internal'])
+        ->and(app(StoreVisits::class)->summary()['status'])->toBe('error');
+});
+
+it('keeps only valid UTF-8 and caches the report in files (MySQL database cache rejects some strings)', function () {
+    StoreVisit::query()->create(['url' => "http://x/\xC3\x28", 'browser' => "Bad\xFFName", 'extra_attributes' => [
+        'path' => '/ar', 'visitor_hash' => 'v1', 'session_hash' => 's1', 'channel' => 'Direct',
+    ]]); // columns the package fills from the request (URL, parsed browser name) may carry malformed bytes
+
+    $visit = StoreVisit::query()->sole();
+    expect(mb_check_encoding($visit->url, 'UTF-8'))->toBeTrue()
+        ->and(mb_check_encoding($visit->browser, 'UTF-8'))->toBeTrue();
+
+    $report = app(StoreVisits::class)->report(7);
+    expect($report['status'])->toBe('ok')
+        ->and(json_encode($report, JSON_THROW_ON_ERROR))->toBeString()
+        ->and(Cache::store('file')->has('store-visits:report:7:ar'))->toBeTrue();
 });

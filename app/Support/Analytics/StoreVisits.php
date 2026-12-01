@@ -6,11 +6,13 @@ use App\Models\BrandTranslation;
 use App\Models\CategoryTranslation;
 use App\Models\ProductTranslation;
 use App\Models\StoreVisit;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Site traffic from the store's own counter (shetabit/visitor rows, see TrackStoreVisit) in the same shape as the
@@ -18,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Visitors are distinct daily hashes (a person coming back on another day counts again, as in other cookie-less
  * counters); sessions are distinct session hashes; channels and referrers count entrances. No countries (no IP is
- * kept) and no new/returning split. Reports are cached 5 minutes, "right now" 1 minute.
+ * kept) and no new/returning split. Reports are cached 5 minutes in the file store, "right now" 1 minute.
  */
 class StoreVisits
 {
@@ -29,47 +31,95 @@ class StoreVisits
     {
         $days = in_array($days, SiteAnalytics::PERIODS, true) ? $days : 28;
 
-        return Cache::remember("store-visits:report:{$days}:".app()->getLocale(), self::CACHE_SECONDS, function () use ($days): array {
+        return $this->guard(fn () => $this->cache()->remember("store-visits:report:{$days}:".app()->getLocale(), self::CACHE_SECONDS, function () use ($days): array {
             $from = Carbon::today()->subDays($days);
+            $pages = $this->pages($from);
+            $rows = fn (Collection $list) => $list->map(fn (array $r) => ['label' => $r['label'], 'views' => $r['value']])->values()->all();
 
-            return [
+            return $this->clean([
                 'status' => 'ok',
                 'source' => 'internal',
                 'kpis' => $this->kpis($from),
                 'trend' => $this->trend($days),
-                'pages' => $this->pages($from)->map(fn (array $p) => ['title' => $p['title'], 'url' => $p['url'], 'views' => $p['views']])->values(),
-                'page_visitors' => $this->pages($from)->sortByDesc('visitors')->map(fn (array $p) => [
+                'pages' => $pages->map(fn (array $p) => ['title' => $p['title'], 'url' => $p['url'], 'views' => $p['views']])->values()->all(),
+                'page_visitors' => $pages->sortByDesc('visitors')->map(fn (array $p) => [
                     'title' => $p['title'], 'visitors' => $p['visitors'], 'views' => $p['views'],
-                ])->values(),
+                ])->values()->all(),
                 'recent' => $this->recent(Carbon::today()->subDays(min($days, 7))),
-                'referrers' => $this->count($from, 'referrer_host', 8, entrancesOnly: true)
-                    ->map(fn (array $r) => ['label' => $r['label'], 'views' => $r['value']])->values(),
-                'browsers' => $this->count($from, 'browser', 6)->map(fn (array $r) => ['label' => $r['label'], 'views' => $r['value']])->values(),
-                'systems' => $this->count($from, 'platform', 6)->map(fn (array $r) => ['label' => $r['label'], 'views' => $r['value']])->values(),
-                'channels' => $this->count($from, 'channel', 8, entrancesOnly: true)->values(),
-                'devices' => $this->count($from, 'device_type', 4)->values(),
-            ];
-        });
+                'referrers' => $rows($this->count($from, 'referrer_host', 8, entrancesOnly: true)),
+                'browsers' => $rows($this->count($from, 'browser', 6)),
+                'systems' => $rows($this->count($from, 'platform', 6)),
+                'channels' => $this->count($from, 'channel', 8, entrancesOnly: true)->values()->all(),
+                'devices' => $this->count($from, 'device_type', 4)->values()->all(),
+            ]);
+        }));
     }
 
     /** @return array<string, mixed> */
     public function summary(): array
     {
-        return Cache::remember('store-visits:summary:'.app()->getLocale(), self::CACHE_SECONDS, fn () => [
+        return $this->guard(fn () => $this->cache()->remember('store-visits:summary:'.app()->getLocale(), self::CACHE_SECONDS, fn () => $this->clean([
             'status' => 'ok',
             'source' => 'internal',
             'kpis' => $this->kpis(Carbon::today()->subDays(7)),
             'trend' => $this->trend(7),
             'realtime' => $this->realtime(),
-        ]);
+        ])));
     }
 
-    /** Distinct sessions with a page view in the last 30 minutes (the window GA4 uses for "right now"). */
+    /**
+     * People on the site in the last 30 minutes (the window GA4 uses for "right now"): distinct visitors, not
+     * sessions — clients that never keep cookies (link previews, monitors) would otherwise count once per request.
+     */
     public function realtime(): int
     {
-        return Cache::remember('store-visits:realtime', 60, fn () => (int) StoreVisit::query()
+        return (int) $this->cache()->remember('store-visits:realtime', 60, fn () => (int) StoreVisit::query()
             ->where('created_at', '>=', now()->subMinutes(30))
-            ->distinct()->count('session_hash'));
+            ->distinct()->count('visitor_hash'));
+    }
+
+    /**
+     * Never a blank page: a failure becomes status "error" (the admin sees a message) and goes to the log.
+     *
+     * @param  callable(): array<string, mixed>  $build
+     * @return array<string, mixed>
+     */
+    private function guard(callable $build): array
+    {
+        try {
+            return $build();
+        } catch (Throwable $e) {
+            report($e);
+
+            return ['status' => 'error', 'source' => 'internal'];
+        }
+    }
+
+    /**
+     * Reports are kept in the file cache: the database cache's text column on MySQL rejects some values
+     * ("Incorrect string value"), which left the report empty in production (same fix as Google's responses).
+     */
+    private function cache(): Repository
+    {
+        return Cache::store('file');
+    }
+
+    /**
+     * Plain, valid UTF-8 strings only (labels come from stored URLs, slugs and browser names), so the JSON answer
+     * can never fail on a malformed byte.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     */
+    private function clean(array $data): array
+    {
+        array_walk_recursive($data, function (mixed &$value): void {
+            if (is_string($value)) {
+                $value = mb_scrub($value, 'UTF-8');
+            }
+        });
+
+        return $data;
     }
 
     /** @return array{visitors: int, views: int, sessions: int, engagement_rate: float, avg_duration: int, bounce_rate: float} */

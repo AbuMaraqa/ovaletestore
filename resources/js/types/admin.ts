@@ -4,6 +4,8 @@ export interface VariantForm {
     id?: number;
     term_ids: number[];
     sku: string | null;
+    /** empty = keep the current one / generate one for a new variant */
+    barcode: string | null;
     regular_price: string | number | null;
     sale_price: string | number | null;
     sale_starts_at: string | null;
@@ -82,6 +84,7 @@ export function emptyVariant(termIds: number[] = []): VariantForm {
     return {
         term_ids: termIds,
         sku: null,
+        barcode: null,
         regular_price: null,
         sale_price: null,
         sale_starts_at: null,

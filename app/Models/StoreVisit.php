@@ -48,6 +48,14 @@ class StoreVisit extends Visit
             }
             $visit->setAttribute('url', mb_substr((string) $visit->getAttribute('url'), 0, 2000));
             $visit->setAttribute('referer', mb_substr((string) $visit->getAttribute('referer'), 0, 2000) ?: null);
+
+            // Only valid UTF-8 reaches MySQL (a malformed byte in a URL or browser name would fail the insert).
+            foreach (['url', 'referer', 'route_name', 'device', 'platform', 'browser', ...self::REPORT_FIELDS] as $field) {
+                $value = $visit->getAttribute($field);
+                if (is_string($value)) {
+                    $visit->setAttribute($field, mb_scrub($value, 'UTF-8'));
+                }
+            }
         });
     }
 

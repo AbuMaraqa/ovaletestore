@@ -23,6 +23,7 @@ export interface PosItem {
     name: string;
     variant: string | null;
     sku: string | null;
+    barcode: string | null;
     price: number;
     price_formatted: string;
     on_sale: boolean;

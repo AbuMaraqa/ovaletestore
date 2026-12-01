@@ -23,6 +23,7 @@ class ProductListResource extends JsonResource
             'status' => $this->status->value,
             'is_featured' => $this->is_featured,
             'sku' => $this->variants->firstWhere('is_default', true)?->sku,
+            'barcode' => $this->variants->firstWhere('is_default', true)?->barcode,
             'thumb' => $media ? ($media->hasGeneratedConversion('thumb') ? $media->getUrl('thumb') : $media->getUrl()) : null,
             'price' => $prices->isEmpty() ? null : (
                 $prices->min() === $prices->max()

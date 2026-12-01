@@ -6,21 +6,25 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Models\Company;
 use App\Models\Order;
+use App\Models\ProductVariant;
 use App\Queries\CompanyStatement;
 use App\Settings\ContactSettings;
 use App\Settings\GeneralSettings;
 use App\Settings\InvoiceSettings;
+use App\Support\Barcode;
 use App\Support\Money;
 use App\Support\SiteFont;
 use Mccarlosen\LaravelMpdf\Facades\LaravelMpdf as Pdf;
 use Mccarlosen\LaravelMpdf\LaravelMpdf;
+use Mpdf\Barcode as MpdfBarcode;
 
 /**
  * Every printed document, rendered with laravel-mpdf on one shared letterhead (pdf/layout):
  *  - invoice (A4, in the order's language), issued when the order is confirmed;
  *  - sales order (A4) for POS company orders, available as soon as the rep places the order;
  *  - company account statement (A4);
- *  - 10×15 cm shipping label for the courier.
+ *  - 10×15 cm shipping label for the courier;
+ *  - 50×30 mm product barcode stickers.
  * They use the site font chosen in Settings → General (when it is a TTF/OTF and applies to the language).
  */
 final class OrderDocuments
@@ -110,6 +114,41 @@ final class OrderDocuments
             'margin_left' => 4, 'margin_right' => 4, 'margin_top' => 4, 'margin_bottom' => 4, 'margin_footer' => 0,
             'default_font_size' => '9',
             'title' => count($labels) === 1 ? $labels[0]['order']->number : 'labels',
+        ]);
+    }
+
+    /**
+     * 50×30 mm barcode stickers (thermal label printer), one per page: product name, option, barcode, price.
+     *
+     * @param  iterable<ProductVariant>  $variants  with product.translations and terms.translations loaded
+     */
+    public static function barcodeLabels(iterable $variants, int $copies = 1): LaravelMpdf
+    {
+        $labels = [];
+        foreach ($variants as $variant) {
+            $code = (string) $variant->barcode;
+            $type = Barcode::symbology($code);
+            $gs1 = in_array($type, ['EAN13', 'UPCA', 'EAN8'], true); // mPDF prints the digits under these bars itself
+            // Code 128 grows with the code: scale it to fit 44 mm (0.381 mm bars + 20 bars of quiet zone), ~9 mm tall.
+            $size = $gs1 ? 0.8 : max(0.4, min(0.8, 44 / ((((new MpdfBarcode)->getBarcodeArray($code, $type)['maxw'] ?? 100) + 20) * 0.381)));
+            $label = [
+                'name' => (string) $variant->product?->name,
+                'option' => $variant->terms->isNotEmpty() ? $variant->label() : null,
+                'code' => $code,
+                'type' => $type,
+                'size' => round($size, 3),
+                'height' => $gs1 ? 0.5 : round(9 / (10 * $size), 3),
+                'show_number' => ! $gs1,
+                'price' => Money::format($variant->retailPrice(), null, 'ar'),
+            ];
+            array_push($labels, ...array_fill(0, max(1, $copies), $label));
+        }
+
+        return self::render('pdf.barcode-labels', 'ar', ['labels' => $labels], [
+            'format' => [50, 30],
+            'margin_left' => 2, 'margin_right' => 2, 'margin_top' => 1.5, 'margin_bottom' => 1, 'margin_header' => 0, 'margin_footer' => 0,
+            'default_font_size' => '7',
+            'title' => 'barcodes',
         ]);
     }
 

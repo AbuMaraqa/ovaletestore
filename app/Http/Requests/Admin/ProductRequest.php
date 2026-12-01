@@ -10,6 +10,7 @@ use App\Enums\StockStatus;
 use App\Models\AttributeTerm;
 use App\Models\Product;
 use App\Models\ProductTranslation;
+use App\Support\Barcode;
 use App\Support\Money;
 use App\Support\StagedUploads;
 use Astrotomic\Translatable\Validation\RuleFactory;
@@ -56,7 +57,7 @@ class ProductRequest extends FormRequest
 
             'category_ids' => ['array'],
             'category_ids.*' => ['integer', 'distinct', 'exists:categories,id'],
-            'primary_category_id' => ['nullable', 'integer', Rule::in($this->input('category_ids', []))],
+            'primary_category_id' => ['nullable', 'integer', Rule::in(array_filter((array) $this->input('category_ids', []), 'is_scalar'))],
 
             'attributes' => ['array'],
             'attributes.*.attribute_id' => ['required', 'integer', 'distinct', 'exists:attributes,id'],
@@ -71,6 +72,11 @@ class ProductRequest extends FormRequest
             'variants.*.sku' => [
                 'nullable', 'string', 'max:64', 'distinct',
                 Rule::unique('product_variants', 'sku')->where(fn ($q) => $productId ? $q->where('product_id', '!=', $productId) : $q),
+            ],
+            // Empty = keep the current one / generate one for a new variant.
+            'variants.*.barcode' => [
+                'nullable', 'string', 'regex:'.Barcode::PATTERN, 'distinct',
+                Rule::unique('product_variants', 'barcode')->where(fn ($q) => $productId ? $q->where('product_id', '!=', $productId) : $q),
             ],
             'variants.*.regular_price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'variants.*.sale_price' => ['nullable', 'numeric', 'min:0', 'lt:variants.*.regular_price'],
@@ -129,6 +135,7 @@ class ProductRequest extends FormRequest
             'attributes.*.term_ids' => __('admin.terms'),
             'variants' => __('admin.variations'),
             'variants.*.sku' => __('admin.sku'),
+            'variants.*.barcode' => __('admin.barcode'),
             'variants.*.regular_price' => __('admin.regular_price'),
             'variants.*.sale_price' => __('admin.sale_price'),
             'variants.*.sale_starts_at' => __('forms.product.sale_starts_at'),
@@ -183,6 +190,9 @@ class ProductRequest extends FormRequest
     private function validateTermsBelongToAttributes(Validator $validator): void
     {
         foreach ((array) $this->input('attributes', []) as $i => $row) {
+            if (! is_array($row)) {
+                continue; // malformed row: the array rules above already report it
+            }
             $termIds = array_map('intval', (array) ($row['term_ids'] ?? []));
             $valid = AttributeTerm::query()->where('attribute_id', $row['attribute_id'] ?? 0)->whereIn('id', $termIds)->count();
 
@@ -215,7 +225,7 @@ class ProductRequest extends FormRequest
         $product = $this->route('product');
 
         foreach ((array) $this->input('translations', []) as $locale => $fields) {
-            if (blank($fields['slug'] ?? null)) {
+            if (! is_array($fields) || ! is_string($fields['slug'] ?? null) || blank($fields['slug'])) {
                 continue;
             }
 

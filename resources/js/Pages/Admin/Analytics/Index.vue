@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Deferred, Link } from '@inertiajs/vue3';
+import { onErrorCaptured, ref, watch } from 'vue';
 import AnalyticsReport from '@/Components/Admin/Analytics/AnalyticsReport.vue';
 import type { AnalyticsReport as Report } from '@/Components/Admin/Analytics/types';
 import KtIcon from '@/Components/UI/KtIcon.vue';
@@ -26,6 +27,14 @@ const sources = [
     { key: 'internal', icon: 'chart-simple' },
     { key: 'google', icon: 'google' },
 ] as const;
+// A report that fails to draw shows the error box instead of leaving the page blank (the error is still logged).
+const renderFailed = ref(false);
+watch(() => props.report, () => (renderFailed.value = false));
+onErrorCaptured((error) => {
+    console.error(error);
+    renderFailed.value = true;
+    return false;
+});
 const href = (query: { days?: number; source?: string }) => route('admin.analytics.index', { days: props.days, source: props.source, ...query });
 </script>
 
@@ -101,7 +110,8 @@ const href = (query: { days?: number; source?: string }) => route('admin.analyti
                 <Link :href="href({ source: 'internal' })" class="kt-btn kt-btn-outline kt-btn-sm mt-2"><KtIcon name="chart-simple" /> {{ t('analytics.source_internal') }}</Link>
             </div>
         </div>
-        <div v-else-if="report?.status === 'error'" class="kt-alert kt-alert-destructive" role="alert">
+        <AnalyticsReport v-else-if="report?.status === 'ok' && !renderFailed" :report="report" />
+        <div v-else-if="report" class="kt-alert kt-alert-destructive" role="alert">
             <KtIcon name="information-2" />
             <div>
                 <p class="font-medium">{{ t('analytics.error') }}</p>
@@ -109,6 +119,5 @@ const href = (query: { days?: number; source?: string }) => route('admin.analyti
                 <p class="text-sm opacity-80">{{ t('analytics.error_help') }}</p>
             </div>
         </div>
-        <AnalyticsReport v-else-if="report?.status === 'ok'" :report="report" />
     </Deferred>
 </template>

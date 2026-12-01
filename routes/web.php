@@ -97,6 +97,7 @@ Route::prefix(LaravelLocalization::setLocale())
             Route::patch('notifications/{id}/read', [Admin\NotificationController::class, 'read'])->name('notifications.read');
             Route::post('notifications/read-all', [Admin\NotificationController::class, 'readAll'])->name('notifications.read-all');
 
+            Route::get('products/barcodes', Admin\ProductBarcodeController::class)->middleware('throttle:20,1')->name('products.barcodes');
             Route::resource('products', Admin\ProductController::class)->except('show');
             // Images are staged one by one while the form is open, then attached when the product is saved.
             Route::post('uploads', [Admin\StagedUploadController::class, 'store'])->middleware('throttle:120,1')->name('uploads.store');

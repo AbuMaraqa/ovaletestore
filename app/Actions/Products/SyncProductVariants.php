@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
  * Upserts a product's variants keyed by their term signature, removes variants that are no
  * longer submitted, and guarantees exactly one default variant.
  *
- * Each variant payload: term_ids, sku, regular_price, sale_price, manage_stock, stock_quantity,
+ * Each variant payload: term_ids, sku, barcode, regular_price, sale_price, manage_stock, stock_quantity,
  * stock_status, weight_grams, length_mm, width_mm, height_mm, is_active, is_default, tier_prices (prices in minor units).
  */
 class SyncProductVariants
@@ -24,25 +24,38 @@ class SyncProductVariants
     public function handle(Product $product, array $variants): void
     {
         DB::transaction(function () use ($product, $variants): void {
-            $allowedTermIds = $this->allowedVariationTermIds($product);
-            $keptIds = [];
+            $variants = array_values($variants);
+            $signatures = $this->signatures($product, $variants);
 
-            foreach (array_values($variants) as $index => $payload) {
-                $termIds = array_map('intval', $payload['term_ids'] ?? []);
-                $this->assertValidCombination($product, $termIds, $allowedTermIds, $index);
-
-                $signature = ProductVariant::signatureFor($termIds);
-
-                if (isset($keptIds[$signature])) {
-                    throw ValidationException::withMessages([
-                        "variants.{$index}.term_ids" => __('catalog.variants.duplicate'),
-                    ]);
+            // SKUs are unique across the table, so free them up before writing the new ones:
+            // a removed variant's SKU may move to a new one (size S → L, simple → variable),
+            // and two kept variants may swap SKUs. Otherwise the save ends in a constraint error.
+            $product->variants()->whereNotIn('signature', $signatures)->get()->each->delete();
+            foreach ($variants as $index => $payload) {
+                $product->variants()
+                    ->where('signature', $signatures[$index])
+                    ->where('sku', '!=', $payload['sku'] ?? '')
+                    ->whereNotNull('sku')
+                    ->update(['sku' => null]);
+                // Same for a barcode typed in that another variant of this product holds now.
+                if (filled($payload['barcode'] ?? null)) {
+                    $product->variants()
+                        ->where('barcode', $payload['barcode'])
+                        ->where('signature', '!=', $signatures[$index])
+                        ->update(['barcode' => null]);
                 }
+            }
+
+            foreach ($variants as $index => $payload) {
+                $termIds = array_map('intval', $payload['term_ids'] ?? []);
+                $signature = $signatures[$index];
 
                 $variant = $product->variants()->updateOrCreate(
                     ['signature' => $signature],
                     [
                         'sku' => $payload['sku'] ?? null,
+                        // Empty = keep the current barcode (a new variant gets one generated, see ProductVariant::booted()).
+                        ...(filled($payload['barcode'] ?? null) ? ['barcode' => $payload['barcode']] : []),
                         'regular_price' => (int) $payload['regular_price'],
                         'sale_price' => $payload['sale_price'] ?? null,
                         'sale_starts_at' => $payload['sale_starts_at'] ?? null,
@@ -64,13 +77,37 @@ class SyncProductVariants
                 if (array_key_exists('tier_prices', $payload)) {
                     $this->syncTierPrices($variant, (array) $payload['tier_prices']);
                 }
-                $keptIds[$signature] = $variant->id;
             }
-
-            $product->variants()->whereNotIn('id', array_values($keptIds))->get()->each->delete();
 
             $this->ensureSingleDefault($product);
         });
+    }
+
+    /**
+     * Validates every submitted combination before anything is written.
+     *
+     * @param  list<array<string, mixed>>  $variants
+     * @return list<string> signature per variant, same order
+     */
+    private function signatures(Product $product, array $variants): array
+    {
+        $allowedTermIds = $this->allowedVariationTermIds($product);
+        $signatures = [];
+
+        foreach ($variants as $index => $payload) {
+            $termIds = array_map('intval', $payload['term_ids'] ?? []);
+            $this->assertValidCombination($product, $termIds, $allowedTermIds, $index);
+
+            $signature = ProductVariant::signatureFor($termIds);
+            if (in_array($signature, $signatures, true)) {
+                throw ValidationException::withMessages([
+                    "variants.{$index}.term_ids" => __('catalog.variants.duplicate'),
+                ]);
+            }
+            $signatures[] = $signature;
+        }
+
+        return $signatures;
     }
 
     /**

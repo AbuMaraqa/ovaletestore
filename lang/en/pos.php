@@ -12,7 +12,7 @@ return [
     'my_orders' => 'My orders',
     'recent_orders' => 'My recent orders',
     'no_orders' => 'No orders yet.',
-    'search_products' => 'Search by product name or SKU…',
+    'search_products' => 'Search by name or SKU, or scan a barcode…',
     'all_categories' => 'All',
     'no_products' => 'No matching products.',
     'out_of_stock' => 'Out of stock',

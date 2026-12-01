@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\StockStatus;
 use App\Models\Concerns\HasOptimizedImages;
 use App\Models\Concerns\RecordsActivity;
+use App\Support\Barcode;
 use App\Support\PriceContext;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,7 @@ use Spatie\MediaLibrary\HasMedia;
  * @property int $id
  * @property int $product_id
  * @property string|null $sku
+ * @property string|null $barcode always set once the variant exists (see booted())
  * @property int $regular_price
  * @property int|null $sale_price
  * @property CarbonInterface|null $sale_starts_at
@@ -34,10 +36,20 @@ class ProductVariant extends Model implements HasMedia
     use HasOptimizedImages, RecordsActivity;
 
     protected $fillable = [
-        'product_id', 'signature', 'sku', 'regular_price', 'sale_price', 'sale_starts_at', 'sale_ends_at',
+        'product_id', 'signature', 'sku', 'barcode', 'regular_price', 'sale_price', 'sale_starts_at', 'sale_ends_at',
         'manage_stock', 'stock_quantity', 'stock_status', 'weight_grams', 'length_mm', 'width_mm', 'height_mm',
         'is_active', 'is_default', 'sort_order',
     ];
+
+    /** A variant created without a barcode (admin left it empty, seeders, imports) gets one right away. */
+    protected static function booted(): void
+    {
+        static::created(function (ProductVariant $variant): void {
+            if (blank($variant->barcode)) {
+                $variant->forceFill(['barcode' => Barcode::for($variant)])->saveQuietly();
+            }
+        });
+    }
 
     protected function casts(): array
     {

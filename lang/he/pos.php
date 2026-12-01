@@ -12,7 +12,7 @@ return [
     'my_orders' => 'ההזמנות שלי',
     'recent_orders' => 'ההזמנות האחרונות שלי',
     'no_orders' => 'אין הזמנות עדיין.',
-    'search_products' => 'חפש לפי שם מוצר או מק״ט…',
+    'search_products' => 'חפשו לפי שם או מק״ט, או סרקו ברקוד…',
     'all_categories' => 'הכל',
     'no_products' => 'אין מוצרים תואמים.',
     'out_of_stock' => 'אזל מהמלאי',

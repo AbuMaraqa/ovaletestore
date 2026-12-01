@@ -20,7 +20,19 @@ const category = ref<number | null>(null);
 const PAGE = 60;
 const visible = ref(PAGE);
 const normalize = (v: string | null) => (v ?? '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
-const index = props.catalog.items.map((item) => ({ item, haystack: normalize(`${item.name} ${item.variant ?? ''} ${item.sku ?? ''}`) }));
+const index = props.catalog.items.map((item) => ({ item, haystack: normalize(`${item.name} ${item.variant ?? ''} ${item.sku ?? ''} ${item.barcode ?? ''}`) }));
+
+// --- Barcode scanner: it types the code into the search field then presses Enter → add one of that item.
+const byCode = new Map<string, number>();
+for (const item of props.catalog.items) {
+    for (const code of [item.sku, item.barcode]) if (code) byCode.set(normalize(code), item.id);
+}
+function onSearchEnter(): void {
+    const id = byCode.get(normalize(query.value));
+    if (id === undefined) return; // not a code: the list stays filtered by what was typed
+    order.add(id);
+    query.value = '';
+}
 
 const filtered = computed(() => {
     const words = normalize(query.value).split(' ').filter(Boolean);
@@ -76,7 +88,7 @@ async function focusCart(): Promise<void> {
                     <Link :href="route('pos.index')" class="btn-ghost h-12 shrink-0 px-4">{{ t('pos.change_company') }}</Link>
                     <label class="relative block flex-1">
                         <span class="sr-only">{{ t('pos.search_products') }}</span>
-                        <input v-model="query" type="search" class="field h-12 rounded-2xl ps-11 text-base" :placeholder="t('pos.search_products')" autocomplete="off" />
+                        <input v-model="query" type="search" class="field h-12 rounded-2xl ps-11 text-base" :placeholder="t('pos.search_products')" autocomplete="off" @keydown.enter.prevent="onSearchEnter" />
                         <svg viewBox="0 0 24 24" class="pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2 text-stone-400" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" stroke-linecap="round" /></svg>
                     </label>
                 </div>

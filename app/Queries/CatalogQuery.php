@@ -81,7 +81,7 @@ class CatalogQuery
 
         $query->where(function (Builder $q) use ($like) {
             $q->whereHas('translations', fn (Builder $t) => $t->where('name', 'like', $like))
-                ->orWhereHas('variants', fn (Builder $v) => $v->where('sku', 'like', $like));
+                ->orWhereHas('variants', fn (Builder $v) => $v->where('sku', 'like', $like)->orWhere('barcode', 'like', $like));
         });
     }
 

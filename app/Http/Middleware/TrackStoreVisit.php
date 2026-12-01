@@ -87,8 +87,9 @@ class TrackStoreVisit
         $slug = $request->route('slug');
 
         return [
-            'path' => mb_substr(rawurldecode('/'.ltrim($request->path(), '/')), 0, 255),
-            'subject' => is_string($slug) ? mb_substr(rawurldecode($slug), 0, 190) : null,
+            // mb_scrub: a malformed byte in a decoded URL would make the JSON of the package's extra attributes fail.
+            'path' => mb_substr(mb_scrub(rawurldecode('/'.ltrim($request->path(), '/')), 'UTF-8'), 0, 255),
+            'subject' => is_string($slug) ? mb_substr(mb_scrub(rawurldecode($slug), 'UTF-8'), 0, 190) : null,
             'visitor_hash' => substr(hash_hmac('sha256', now()->toDateString().'|'.$request->ip().'|'.$request->userAgent(), $secret), 0, 16),
             'session_hash' => $request->hasSession() ? substr(hash_hmac('sha256', $request->session()->getId(), $secret), 0, 16) : null,
             'device_type' => match (true) {
@@ -97,7 +98,7 @@ class TrackStoreVisit
                 default => 'desktop',
             },
             'channel' => $channel,
-            'referrer_host' => $host,
+            'referrer_host' => $host === null ? null : mb_substr(mb_scrub($host, 'UTF-8'), 0, 120),
             'locale' => app()->getLocale(),
         ];
     }

@@ -62,6 +62,7 @@ class CatalogExportSeed extends Command
                 'brand' => $p->brand_id ? ($brandSlugs[$p->brand_id] ?? null) : null,
                 'categories' => $p->categories->sortByDesc('pivot.is_primary')->pluck('source_id')->filter()->values()->all(),
                 'sku' => $variant?->sku,
+                'barcode' => $variant?->barcode,
                 'regular_price' => $variant?->regular_price, // minor units (agorot)
                 'sale_price' => $variant?->sale_price,
                 'stock_status' => $variant?->getRawOriginal('stock_status'),

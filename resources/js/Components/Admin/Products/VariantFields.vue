@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import BarcodePreview from '@/Components/Admin/Products/BarcodePreview.vue';
 import TierPriceFields from '@/Components/Admin/Products/TierPriceFields.vue';
 import FormField from '@/Components/Forms/FormField.vue';
 import FormSection from '@/Components/Forms/FormSection.vue';
@@ -67,6 +68,13 @@ const scheduleSale = ref(!!(model.value.sale_starts_at || model.value.sale_ends_
             <div class="grid gap-5 sm:grid-cols-2">
                 <FormField :id="id('sku')" :label="t('admin.sku')" :error-key="key('sku')" :context="context" optional>
                     <input :id="id('sku')" v-model="model.sku" class="kt-input font-mono" maxlength="64" dir="ltr" />
+                </FormField>
+                <FormField :id="id('barcode')" :label="t('admin.barcode')" :error-key="key('barcode')" :context="context" :help="t('admin.barcode_help')" optional>
+                    <template #default>
+                        <!-- A scanner types the code then Enter: keep Enter from submitting the whole form. -->
+                        <input :id="id('barcode')" v-model.trim="model.barcode" class="kt-input font-mono" maxlength="32" dir="ltr" autocomplete="off" @keydown.enter.prevent />
+                        <BarcodePreview v-if="model.barcode" :code="model.barcode" />
+                    </template>
                 </FormField>
                 <FormField v-if="model.manage_stock" :id="id('stock_quantity')" :label="t('admin.stock_quantity')" :error-key="key('stock_quantity')" :context="context">
                     <input :id="id('stock_quantity')" v-model.number="model.stock_quantity" type="number" step="1" inputmode="numeric" class="kt-input" dir="ltr" />

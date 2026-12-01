@@ -48,6 +48,7 @@ class ProductFormResource extends JsonResource
                 'id' => $v->id,
                 'term_ids' => $v->terms->pluck('id')->sort()->values(),
                 'sku' => $v->sku,
+                'barcode' => $v->barcode,
                 'regular_price' => Money::toMajor($v->regular_price),
                 'sale_price' => Money::toMajor($v->sale_price),
                 'sale_starts_at' => $v->sale_starts_at?->toDateTimeLocalString('minute'),

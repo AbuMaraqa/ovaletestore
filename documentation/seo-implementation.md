@@ -78,3 +78,9 @@ Admin → Site traffic has a source switch (`?source=internal|google`, default i
   Rows older than 400 days: `model:prune` daily 03:45. The dashboard traffic card uses this counter.
 - **Google Analytics** — unchanged (`SiteAnalytics`); shows "not connected yet" until the Data API key is installed.
 - Deploy: `php artisan migrate` (visits table + report columns).
+- Production hardening (2026-11-28): the internal report rendered empty on the live site. `StoreVisits` now caches in
+  the **file** store (like the GA fix — MySQL's database cache column rejects some strings), returns plain arrays,
+  `mb_scrub`s every string (also on write: `TrackStoreVisit::fields()` and `StoreVisit::creating`), and wraps report
+  and summary in a guard (failure → `status: error` + log). The page shows the error box on any failure, including a
+  render error (`onErrorCaptured`). "Visitors right now" counts distinct visitors, not sessions (cookie-less clients
+  such as link previews and monitors made every request a new session).

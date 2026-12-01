@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Catalog products. Bulk: publish / draft / archive, feature / unfeature, delete (soft).
+ * Catalog products. Bulk: publish / draft / archive, feature / unfeature, print barcode stickers, delete (soft).
  *
  * @extends Table<Product>
  */
@@ -53,7 +53,7 @@ class ProductsTable extends Table
     {
         $like = DataTable::like($term);
         $query->whereHas('translations', fn ($t) => $t->where('name', 'like', $like))
-            ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', $like));
+            ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', $like)->orWhere('barcode', 'like', $like));
     }
 
     protected function searchPlaceholder(): string
@@ -69,6 +69,7 @@ class ProductsTable extends Table
                 ['when' => 'is_featured', 'label' => __('admin.featured'), 'variant' => 'primary'],
             ])->fixed(),
             Column::text('sku', __('admin.sku'))->ltr()->mono()->muted(),
+            Column::text('barcode', __('admin.barcode'))->ltr()->mono()->muted()->hidden(),
             Column::money('price', __('admin.price'))->align('start'),
             Column::badge('stock', __('admin.stock'), ['in' => [__('admin.in_stock'), 'success'], 'out' => [__('admin.out_of_stock'), 'destructive']])->field('stock_state'),
             Column::text('categories', __('admin.categories'))->muted()->truncate(),
@@ -131,6 +132,7 @@ class ProductsTable extends Table
             BulkAction::make('archive', __('admin.status_archived'), 'products.update', $status('archive')),
             BulkAction::toggle('feature', __('table.feature'), 'products.update', 'is_featured', true),
             BulkAction::toggle('unfeature', __('table.unfeature'), 'products.update', 'is_featured', false),
+            BulkAction::download('barcodes', __('admin.print_barcodes'), 'products.view', route('admin.products.barcodes')),
             BulkAction::make('delete', __('table.delete_selected'), 'products.delete', $status('delete'))->destructive(),
         ];
     }

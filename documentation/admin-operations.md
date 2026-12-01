@@ -147,6 +147,17 @@ Every printed document is a PDF built by `App\Support\Pdf\OrderDocuments`. They 
   - The rep prints it from the POS receipt (`pos.orders.pdf`); staff print it from the order page.
 - **Account statement** (`pdf/statement`): a company's on-account orders and payments with the running balance (`App\Queries\CompanyStatement`). Printed from the company page.
 - **Shipping label** (`pdf/shipping-label`): 10×15 cm thermal label with recipient, phone, amount to collect, and a Code128 barcode of the order number.
+- **Barcode stickers** (`pdf/barcode-labels`, route `admin.products.barcodes?ids=…&copies=N`): 50×30 mm thermal stickers, one per active variant, with name, option, barcode and retail price. Printed from the product page ("Print barcode label") or the products list (bulk "Print barcodes").
+
+## Barcodes (2026-12-01)
+- Every variant has a unique `product_variants.barcode`. Logic lives in `App\Support\Barcode`.
+- When a variant is created without one (empty form field, seeders, imports), `ProductVariant::booted()` assigns it:
+  - the old SKU, when that SKU is 8–14 digits and free;
+  - otherwise a store EAN-13 `200` + 9-digit variant id + check digit. The 200–299 range is GS1's in-store range, so it never clashes with a maker's code.
+- Leaving the field empty on save keeps the current barcode. A scanner typing into the field does not submit the form.
+- The migration backfilled existing rows in the same way. A code shared by several products stays on the oldest one, and the others get store codes.
+- Printing: valid GS1 numbers print as EAN-13/UPC-A/EAN-8. Anything else prints as Code 128, which scans back to exactly the same characters.
+- POS: a scan, or an exact SKU/barcode followed by Enter in the search field, adds one of that item to the order. Admin list and storefront search also match barcodes.
 - **Fonts:**
   - XB Riyaz is used for Arabic and DejaVu for numbers and ₪.
   - When the site font (Settings → General) is a TTF/OTF and applies to the language, the documents use it.

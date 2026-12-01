@@ -112,11 +112,15 @@ class CatalogSeeder extends Seeder
         // A SKU already owned by another product (e.g. created by hand) is left out rather than failing the seed.
         $sku = $row['sku'] && ProductVariant::query()->where('sku', $row['sku'])->where('product_id', '!=', $product->id)->doesntExist()
             ? $row['sku'] : null;
+        // Older snapshots have no barcode: the variant then gets one from its SKU or a store code (ProductVariant::booted()).
+        $barcode = ($row['barcode'] ?? null) && ProductVariant::query()->where('barcode', $row['barcode'])->where('product_id', '!=', $product->id)->doesntExist()
+            ? $row['barcode'] : null;
 
         ProductVariant::query()->updateOrCreate(
             ['product_id' => $product->id, 'signature' => ''],
             [
                 'sku' => $sku,
+                ...($barcode ? ['barcode' => $barcode] : []),
                 'regular_price' => (int) $row['regular_price'],
                 'sale_price' => $row['sale_price'] !== null ? (int) $row['sale_price'] : null,
                 'stock_status' => StockStatus::from($row['stock_status'] ?? 'in_stock'),

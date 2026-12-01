@@ -124,6 +124,9 @@ const productType = computed({
                 <a v-if="product?.view_url" :href="product.view_url" target="_blank" rel="noopener" class="kt-btn kt-btn-outline">
                     <KtIcon name="eye" /> <span class="max-md:hidden">{{ t('admin.view_store') }}</span>
                 </a>
+                <a v-if="isEdit && product?.id" :href="route('admin.products.barcodes', { ids: product.id })" target="_blank" rel="noopener" class="kt-btn kt-btn-outline" :title="t('admin.print_barcode')">
+                    <KtIcon name="barcode" /> <span class="max-md:hidden">{{ t('admin.print_barcode') }}</span>
+                </a>
                 <button v-if="!isEdit" type="button" class="kt-btn kt-btn-outline max-md:hidden" :disabled="form.processing || uploading" @click="submit(true)">
                     {{ t('forms.save_add_another') }}
                 </button>

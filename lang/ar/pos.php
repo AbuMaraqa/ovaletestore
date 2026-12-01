@@ -12,7 +12,7 @@ return [
     'my_orders' => 'طلبياتي',
     'recent_orders' => 'آخر طلبياتي',
     'no_orders' => 'لا توجد طلبيات بعد.',
-    'search_products' => 'ابحث باسم المنتج أو الرمز…',
+    'search_products' => 'ابحث بالاسم أو الرمز، أو امسح الباركود…',
     'all_categories' => 'الكل',
     'no_products' => 'لا توجد منتجات مطابقة.',
     'out_of_stock' => 'غير متوفر',
