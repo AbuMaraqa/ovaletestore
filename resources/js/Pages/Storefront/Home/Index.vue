@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import BrandMarquee from '@/Components/Storefront/Home/BrandMarquee.vue';
 import CategoryRail from '@/Components/Storefront/Home/CategoryRail.vue';
-import HeroSection from '@/Components/Storefront/Home/HeroSection.vue';
+import HeroSlider, { type HeroSlide } from '@/Components/Storefront/Home/HeroSlider.vue';
 import OffersSection from '@/Components/Storefront/Home/OffersSection.vue';
 import ProductRailSection from '@/Components/Storefront/Home/ProductRailSection.vue';
 import SpotlightSection from '@/Components/Storefront/Home/SpotlightSection.vue';
@@ -12,11 +13,11 @@ import ScrollVelocity from '@/Components/Storefront/ScrollVelocity.vue';
 import SectionHeading from '@/Components/Storefront/SectionHeading.vue';
 import { revealOnScroll, useGsap } from '@/Composables/useMotion';
 import { useTrans } from '@/Composables/useTrans';
-import type { CategoryCard, ProductCard } from '@/types';
+import type { CategoryCard, ProductCard, SharedProps } from '@/types';
 
 /** Same sections as the original store, in the same order — editorial "soft pâtisserie" design (documentation/ui-ux-system.md). */
 defineProps<{
-    hero: { title: string; subtitle: string; image: { src: string; srcset: string } | null };
+    slides: HeroSlide[];
     brands: { id: number; name: string; url: string; logo: string | null }[];
     categories: CategoryCard[];
     featured: ProductCard[];
@@ -26,13 +27,16 @@ defineProps<{
 }>();
 
 const { t } = useTrans();
+// Slide headlines are h2 (they rotate): the page keeps one stable h1 for search engines and screen readers.
+const site = usePage<SharedProps>().props.site;
 const root = ref<HTMLElement | null>(null);
 useGsap(root, ({ root: el }) => revealOnScroll(el));
 </script>
 
 <template>
     <div ref="root">
-        <HeroSection v-bind="hero" :brands-count="brands.length" :categories-count="categories.length" />
+        <h1 class="sr-only">{{ site.name }}<template v-if="site.tagline"> — {{ site.tagline }}</template></h1>
+        <HeroSlider :slides="slides" />
         <UspStrip />
         <BrandMarquee :brands="brands" />
         <CategoryRail :categories="categories" />

@@ -25,6 +25,18 @@ const { t } = useTrans();
 /** File inputs are separate keys (logo/favicon/og_image); existing URLs are display-only. */
 const fill = (values?: Localized): Localized => Object.fromEntries(props.locales.map((l) => [l, values?.[l] ?? '']));
 const localized = (key: string): Localized => Object.fromEntries(props.locales.map((l) => [l, (props.values[key] as Localized | undefined)?.[l] ?? '']));
+/** Slider rows: new photo files go in image / mobile_image; saved photos are previewed from values.slides by key. */
+const homeSlides = () =>
+    (props.values.slides ?? []).map((s: any) => ({
+        key: s.key,
+        image: null,
+        mobile_image: null,
+        remove_mobile: false,
+        title: fill(s.title),
+        subtitle: fill(s.subtitle),
+        cta_label: fill(s.cta_label),
+        url: s.url ?? '',
+    }));
 const initial: Record<string, any> = {
     general: {
         site_name: localized('site_name'),
@@ -40,9 +52,7 @@ const initial: Record<string, any> = {
         font_bold: null,
     },
     home: {
-        hero_title: localized('hero_title'),
-        hero_subtitle: localized('hero_subtitle'),
-        hero_image: null,
+        slides: homeSlides(),
     },
     contact: {
         phone: props.values.phone ?? '',
@@ -98,7 +108,11 @@ const submit = () =>
         forceFormData: true,
         preserveScroll: true,
         onError: () => void focusFirstError(),
-        onSuccess: () => form.defaults(),
+        onSuccess: () => {
+            // New slides got keys and photos on the server: rebuild the rows from the saved state.
+            if (props.group === 'home') form.slides = homeSlides();
+            form.defaults();
+        },
     });
 const setFile = (key: string, e: Event) => ((form as any)[key] = (e.target as HTMLInputElement).files?.[0] ?? null);
 const dirFor = (l: string) => (l === 'en' ? 'ltr' : 'rtl');

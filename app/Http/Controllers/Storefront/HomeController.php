@@ -36,11 +36,7 @@ class HomeController extends Controller
             : null;
 
         return Inertia::render('Storefront/Home/Index', [
-            'hero' => [
-                'title' => $home->hero_title[$locale] ?? $home->hero_title['ar'] ?? '',
-                'subtitle' => $home->hero_subtitle[$locale] ?? $home->hero_subtitle['ar'] ?? '',
-                'image' => $this->responsive($home->hero_image),
-            ],
+            'slides' => $this->slides($home->hero_slides, $locale),
             'brands' => Brand::query()->active()->whereHas('media')->with(['translations', 'media'])->orderBy('sort_order')->get()
                 ->map(fn (Brand $b) => [
                     'id' => $b->id,
@@ -76,7 +72,7 @@ class HomeController extends Controller
             ),
             'seo' => SeoData::make($seo->home_title[$locale] ?? $seo->home_title['ar'], $seo->home_description[$locale] ?? null)
                 ->forCurrentRoute()
-                ->image(($hero = end($home->hero_image)) ? asset('storage/'.$hero) : null)
+                ->image(($hero = collect($home->hero_slides[0]['image'] ?? [])->sortKeys()->last()) ? asset('storage/'.$hero) : null)
                 ->withJsonLd(JsonLd::organization())
                 ->withJsonLd(JsonLd::website()),
         ]);
@@ -125,6 +121,31 @@ class HomeController extends Controller
             'is_sales_based' => false,
             'products' => $this->published()->whereKeyNot($exclude)->inRandomOrder(crc32(now()->toDateString()))->limit(10)->get(),
         ];
+    }
+
+    /**
+     * Slider slides for the visitor's language (texts fall back to Arabic). Slides without a photo are skipped.
+     *
+     * @param  list<array<string, mixed>>  $slides
+     * @return list<array<string, mixed>>
+     */
+    private function slides(array $slides, string $locale): array
+    {
+        $text = fn (array $values): ?string => ($values[$locale] ?? $values['ar'] ?? null) ?: null;
+
+        return collect($slides)
+            ->filter(fn (array $slide) => ! empty($slide['image']))
+            ->map(fn (array $slide) => [
+                'key' => $slide['key'],
+                'title' => $text($slide['title'] ?? []),
+                'subtitle' => $text($slide['subtitle'] ?? []),
+                'cta_label' => $text($slide['cta_label'] ?? []) ?? __('storefront.hero_cta'),
+                'url' => $slide['url'] ?? route('storefront.shop'),
+                'image' => $this->responsive($slide['image']),
+                'mobile_image' => $this->responsive($slide['mobile_image'] ?? []),
+            ])
+            ->values()
+            ->all();
     }
 
     /** @param array<string, string> $byWidth */

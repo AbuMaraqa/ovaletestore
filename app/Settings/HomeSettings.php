@@ -10,14 +10,9 @@ use Spatie\LaravelSettings\Settings;
  */
 class HomeSettings extends Settings
 {
-    // width => path, e.g. ['960' => 'home/hero-960.webp', '1920' => 'home/hero-1920.webp']
-    public array $hero_image;
-
-    // locale => text
-    public array $hero_title;
-
-    // locale => text
-    public array $hero_subtitle;
+    // Homepage slider, in order. Each slide: key, image (real width => path), mobile_image (width => path or []),
+    // title / subtitle / cta_label (locale => text), url (null = shop). See App\Actions\Home\SaveHeroSlides.
+    public array $hero_slides;
 
     // list of paths (brand logos strip)
     public array $brand_logos;

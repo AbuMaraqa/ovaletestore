@@ -70,8 +70,12 @@ Owner's brief: soft, professional, world-class — and **it must not look AI-gen
   above every heading, gradient text, or a card + shadow on everything. Photography and type carry the page.
 - **Tokens** (`resources/css/storefront.css`): `sand` / `sand-deep` surfaces, `hairline` warm borders (instead of grey
   rings and shadows), `gold` accent dots. One radius family: `2xl` cards/photos, `3xl` bands, pills for buttons.
-- **Hero**: editorial split — text on the cream page, the photo running to the page edge with one rounded inner
-  corner; a quiet line with real catalogue numbers (`hero_stat_brands` / `hero_stat_categories`, pluralised).
+- **Hero slider** (`Components/Storefront/Home/HeroSlider.vue` + `Composables/useSlider.ts`, 2026-12-04): photos inside
+  the page frame (4:5 phone, 16:9 tablet, 16:7 desktop, one radius), words on a functional dark scrim at the start
+  side, thin progress indicators + `01 / 03` counter, pause and previous/next round controls. Cross-fade (CSS); the
+  photo settles from 1.06 and the words rise in (GSAP). WAI-ARIA APG auto-rotating carousel: pause button, pauses on
+  hover / keyboard focus / off-screen / hidden tab, hidden slides `inert`, polite live region only when stopped, swipe
+  and arrow keys mirrored in RTL, no autoplay with reduced motion. Slide headlines are h2; the page keeps an sr-only h1.
 - **Sections**: plain title + underlined "view all" text link (`SectionHeading`); USPs as one line between hairlines;
   categories as photos with captions (no boxes); product cards flat (hairline, sand photo well); `ProductCard compact`
   for dense rows (the coffee spotlight shows 6). Featured grid = 4 per row (8 products → two full rows).

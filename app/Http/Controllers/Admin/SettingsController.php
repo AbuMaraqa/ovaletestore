@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Actions\Home\StoreHeroImage;
+use App\Actions\Home\SaveHeroSlides;
 use App\Http\Controllers\Controller;
 use App\Settings\ContactSettings;
 use App\Settings\GeneralSettings;
@@ -274,38 +274,56 @@ class SettingsController extends Controller
         }
     }
 
-    /** @return array{hero_title: array<string, string>, hero_subtitle: array<string, string>, hero_image: string|null} */
+    /** @return array{slides: list<array<string, mixed>>} */
     private function homeValues(HomeSettings $s): array
     {
-        $largest = collect($s->hero_image)->sortKeys(SORT_NUMERIC)->last();
+        $largest = fn (array $byWidth): ?string => ($path = collect($byWidth)->sortKeys(SORT_NUMERIC)->last()) ? asset('storage/'.$path) : null;
 
         return [
-            'hero_title' => $s->hero_title,
-            'hero_subtitle' => $s->hero_subtitle,
-            'hero_image' => $largest ? asset('storage/'.$largest) : null,
+            'slides' => array_map(fn (array $slide) => [
+                'key' => $slide['key'],
+                'image' => $largest($slide['image'] ?? []),
+                'image_width' => (int) collect($slide['image'] ?? [])->keys()->max(),
+                'mobile_image' => $largest($slide['mobile_image'] ?? []),
+                'title' => $slide['title'] ?? [],
+                'subtitle' => $slide['subtitle'] ?? [],
+                'cta_label' => $slide['cta_label'] ?? [],
+                'url' => $slide['url'] ?? null,
+            ], $s->hero_slides),
         ];
     }
 
-    /** Homepage hero: photo (converted to WebP sizes by StoreHeroImage), headline and subtitle per language. */
+    /**
+     * Homepage slider: the full ordered list of slides. A new slide needs a photo; existing ones (matched by key)
+     * keep theirs unless replaced. Texts are optional: a slide without a headline is shown as a clickable banner.
+     */
     private function updateHome(Request $request, HomeSettings $settings): void
     {
+        $photo = ['nullable', 'file', 'max:10240', 'mimetypes:image/jpeg,image/png,image/webp'];
         $data = $request->validate([
-            ...$this->localeRules('hero_title', 'string|max:120'),
-            ...$this->localeRules('hero_subtitle', 'string|max:300', requireArabic: false),
-            'hero_image' => ['nullable', 'file', 'max:10240', 'mimetypes:image/jpeg,image/png,image/webp', 'dimensions:min_width=1200,min_height=700'],
+            'slides' => ['required', 'array', 'min:1', 'max:8'],
+            'slides.*.key' => ['nullable', 'string', Rule::in(array_column($settings->hero_slides, 'key'))],
+            'slides.*.image' => ['required_without:slides.*.key', ...$photo, 'dimensions:min_width=1600,min_height=600'],
+            'slides.*.mobile_image' => [...$photo, 'dimensions:min_width=640,min_height=800'],
+            'slides.*.remove_mobile' => ['nullable', 'boolean'],
+            ...$this->localeRules('slides.*.title', 'string|max:120', requireArabic: false),
+            ...$this->localeRules('slides.*.subtitle', 'string|max:300', requireArabic: false),
+            ...$this->localeRules('slides.*.cta_label', 'string|max:40', requireArabic: false),
+            // A page of this store ("/ar/shop") or a full https address.
+            'slides.*.url' => ['nullable', 'string', 'max:300', 'regex:#^(/[^/\\\\]|https://)#'],
         ], [], [
-            'hero_image' => __('admin.hero_image'),
+            'slides' => __('admin.slides'),
+            'slides.*.image' => __('admin.slide_image'),
+            'slides.*.mobile_image' => __('admin.slide_mobile_image'),
+            'slides.*.url' => __('admin.slide_url'),
             ...collect(config('translatable.locales'))->flatMap(fn (string $l) => [
-                "hero_title.{$l}" => __('admin.hero_title').' ('.(config("laravellocalization.supportedLocales.{$l}.native") ?? $l).')',
-                "hero_subtitle.{$l}" => __('admin.hero_subtitle').' ('.(config("laravellocalization.supportedLocales.{$l}.native") ?? $l).')',
+                "slides.*.title.{$l}" => __('admin.hero_title'),
+                "slides.*.subtitle.{$l}" => __('admin.hero_subtitle'),
+                "slides.*.cta_label.{$l}" => __('admin.slide_cta_label'),
             ])->all(),
         ]);
 
-        $settings->hero_title = array_map('strval', array_filter($data['hero_title']));
-        $settings->hero_subtitle = array_map('strval', array_filter($data['hero_subtitle'] ?? []));
-        if ($file = $request->file('hero_image')) {
-            $settings->hero_image = app(StoreHeroImage::class)->handle($file, $settings->hero_image);
-        }
+        $settings->hero_slides = app(SaveHeroSlides::class)->handle(array_values($data['slides']), $settings->hero_slides);
         $settings->save();
     }
 

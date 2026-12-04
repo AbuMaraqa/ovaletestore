@@ -40,7 +40,7 @@ Multilingual: **ar (default, RTL)**, en (LTR), he (RTL). Currency: ILS (stored i
 - Admin = Metronic/KTUI classes (`kt-btn`, `kt-card`, `kt-input`, …) wrapped in Vue components under `resources/js/Components/UI`. Do not add another UI framework. Do not load KTUI JS that mutates the DOM under Vue — reimplement behaviour (drawer, dropdown, accordion) in Vue.
 - Storefront = own Tailwind design system (`resources/css/storefront.css`), tokens shared with admin. Font: Tajawal (+ IBM Plex Sans Hebrew fallback).
 - Motion: GSAP + ScrollTrigger + Lenis only via `Composables/useMotion.ts` (`useGsap(root, ...)` auto-reverts on unmount; `[data-reveal]` + `revealOnScroll`). Always respect reduced motion. No libraries that write inline `style` attributes (strict CSP) — Vue `:style` / GSAP use CSSOM and are fine.
-- Homepage content (hero, brand logos, spotlight) lives in `HomeSettings`; `php artisan woo:import-home-assets` imports the source visuals as WebP.
+- Homepage content (hero slider `hero_slides`, brand logos, spotlight) lives in `HomeSettings`; `php artisan woo:import-home-assets` imports the source visuals as WebP.
 - Keep components < ~200 lines; extract composables (`resources/js/Composables`).
 - Images: always `<ResponsiveImage>` (srcset, width/height, lazy unless `priority`).
 

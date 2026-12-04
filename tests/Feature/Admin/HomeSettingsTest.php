@@ -4,55 +4,95 @@ use App\Settings\HomeSettings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
-/** Settings → Homepage: the hero photo (WebP sizes) and the hero texts are managed from the panel. */
-function homePayload(array $overrides = []): array
+/** Settings → Homepage: the slider (ordered slides, WebP photo sizes keyed by real width, texts, links). */
+function slideRow(array $overrides = []): array
 {
     return array_replace_recursive([
-        '_method' => 'put',
-        'hero_title' => ['ar' => 'كل ما تحتاجه للحلويات', 'en' => 'Everything for pastry', 'he' => ''],
-        'hero_subtitle' => ['ar' => 'شوكولاتة وحشوات وقهوة', 'en' => '', 'he' => ''],
+        'title' => ['ar' => 'كل ما تحتاجه للحلويات', 'en' => 'Everything for pastry', 'he' => ''],
+        'subtitle' => ['ar' => 'شوكولاتة وحشوات وقهوة', 'en' => '', 'he' => ''],
+        'cta_label' => ['ar' => '', 'en' => '', 'he' => ''],
+        'url' => '',
     ], $overrides);
 }
 
-it('replaces the hero photo with WebP sizes and updates the texts the homepage shows', function () {
+function savedSlide(string $key, array $image = ['828' => 'home/a-828.webp', '1672' => 'home/a-1672.webp']): array
+{
+    return ['key' => $key, 'image' => $image, 'mobile_image' => [], 'title' => ['ar' => 'قديم'], 'subtitle' => [], 'cta_label' => [], 'url' => null];
+}
+
+it('adds slides with WebP sizes keyed by their real width, never upscaled', function () {
     Storage::fake('public');
     $home = app(HomeSettings::class);
-    Storage::disk('public')->put('home/hero-960.webp', 'old');
-    $home->hero_image = ['960' => 'home/hero-960.webp'];
+    $home->hero_slides = [];
     $home->save();
 
     $this->actingAs(staffUser('admin'))
-        ->post(route('admin.settings.update', 'home'), homePayload(['hero_image' => UploadedFile::fake()->image('cake.jpg', 2400, 1600)]))
+        ->post(route('admin.settings.update', 'home'), ['_method' => 'put', 'slides' => [
+            slideRow(['image' => UploadedFile::fake()->image('cake.jpg', 2000, 900), 'url' => '/ar/shop']),
+            slideRow(['image' => UploadedFile::fake()->image('banner.jpg', 3000, 1300), 'title' => ['ar' => '', 'en' => '']]),
+        ]])
         ->assertSessionHasNoErrors();
 
-    $home = app(HomeSettings::class)->refresh();
-    expect(array_keys($home->hero_image))->toBe([960, 1920]) // PHP keeps numeric keys as integers
-        ->and($home->hero_title['ar'])->toBe('كل ما تحتاجه للحلويات');
-    foreach ($home->hero_image as $path) {
+    $slides = app(HomeSettings::class)->refresh()->hero_slides;
+    expect($slides)->toHaveCount(2)
+        ->and(array_keys($slides[0]['image']))->toBe([828, 1280, 1920, 2000]) // a 2000 px photo: no "2560w" file that is really 2000 px
+        ->and(array_keys($slides[1]['image']))->toBe([828, 1280, 1920, 2560])
+        ->and($slides[0]['url'])->toBe('/ar/shop')
+        ->and($slides[1]['title'])->toBe([]);
+    foreach ([...$slides[0]['image'], ...$slides[1]['image']] as $path) {
         Storage::disk('public')->assertExists($path);
-        expect($path)->toEndWith('.webp');
     }
-    Storage::disk('public')->assertMissing('home/hero-960.webp'); // the previous photo is removed
 
     $this->get(route('storefront.home'))->assertInertia(fn ($page) => $page
-        ->where('hero.title', 'كل ما تحتاجه للحلويات')
-        ->where('hero.image.src', fn (string $src) => str_contains($src, $home->hero_image['1920'])));
+        ->has('slides', 2)
+        ->where('slides.0.title', 'كل ما تحتاجه للحلويات')
+        ->where('slides.0.url', '/ar/shop')
+        ->where('slides.0.image.srcset', fn (string $set) => str_contains($set, ' 2000w') && ! str_contains($set, '2560w'))
+        ->where('slides.1.title', null)
+        ->where('slides.1.url', route('storefront.shop')));
 });
 
-it('keeps the current photo when only the texts change, and rejects small or non-image files', function () {
+it('keeps, reorders, replaces and removes slides, deleting photos that are no longer used', function () {
+    Storage::fake('public');
+    foreach (['home/a-828.webp', 'home/a-1672.webp', 'home/b-828.webp'] as $path) {
+        Storage::disk('public')->put($path, 'x');
+    }
+    $home = app(HomeSettings::class);
+    $home->hero_slides = [savedSlide('aaa'), savedSlide('bbb', ['828' => 'home/b-828.webp'])];
+    $home->save();
+
+    // bbb first and unchanged, aaa removed, a new slide added.
+    $this->actingAs(staffUser('admin'))
+        ->post(route('admin.settings.update', 'home'), ['_method' => 'put', 'slides' => [
+            slideRow(['key' => 'bbb']),
+            slideRow(['image' => UploadedFile::fake()->image('new.jpg', 1800, 800)]),
+        ]])
+        ->assertSessionHasNoErrors();
+
+    $slides = app(HomeSettings::class)->refresh()->hero_slides;
+    expect(array_column($slides, 'key')[0])->toBe('bbb')
+        ->and($slides[0]['image'])->toBe(['828' => 'home/b-828.webp'])
+        ->and($slides[0]['title']['ar'])->toBe('كل ما تحتاجه للحلويات');
+    Storage::disk('public')->assertMissing('home/a-828.webp');
+    Storage::disk('public')->assertMissing('home/a-1672.webp');
+    Storage::disk('public')->assertExists('home/b-828.webp');
+});
+
+it('validates photos, links and unknown slides', function () {
     Storage::fake('public');
     $home = app(HomeSettings::class);
-    $home->hero_image = ['960' => 'home/a-960.webp', '1920' => 'home/a-1920.webp'];
+    $home->hero_slides = [savedSlide('aaa')];
     $home->save();
-    $admin = staffUser('admin');
+    $this->actingAs(staffUser('admin'));
+    $post = fn (array $slides) => $this->post(route('admin.settings.update', 'home'), ['_method' => 'put', 'slides' => $slides]);
 
-    $this->actingAs($admin)->post(route('admin.settings.update', 'home'), homePayload())->assertSessionHasNoErrors();
-    expect(app(HomeSettings::class)->refresh()->hero_image['1920'])->toBe('home/a-1920.webp');
-
-    $this->post(route('admin.settings.update', 'home'), homePayload(['hero_image' => UploadedFile::fake()->image('small.jpg', 600, 400)]))
-        ->assertSessionHasErrors('hero_image');
-    $this->post(route('admin.settings.update', 'home'), homePayload(['hero_title' => ['ar' => '']]))
-        ->assertSessionHasErrors('hero_title.ar');
+    $post([slideRow()])->assertSessionHasErrors('slides.0.image'); // a new slide needs a photo
+    $post([slideRow(['image' => UploadedFile::fake()->image('small.jpg', 1200, 700)])])->assertSessionHasErrors('slides.0.image');
+    $post([slideRow(['key' => 'aaa', 'url' => '//evil.example'])])->assertSessionHasErrors('slides.0.url');
+    $post([slideRow(['key' => 'aaa', 'url' => 'javascript:alert(1)'])])->assertSessionHasErrors('slides.0.url');
+    $post([slideRow(['key' => 'not-a-slide'])])->assertSessionHasErrors('slides.0.key');
+    $post([])->assertSessionHasErrors('slides');
+    $post([slideRow(['key' => 'aaa', 'url' => 'https://ovaletestore.com/ar/shop'])])->assertSessionHasNoErrors();
 });
 
 it('needs the homepage settings permission', function () {

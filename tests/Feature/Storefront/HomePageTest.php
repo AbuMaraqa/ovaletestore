@@ -8,7 +8,7 @@ it('renders every homepage section', function () {
 
     $this->get('/ar')->assertOk()->assertInertia(fn ($page) => $page
         ->component('Storefront/Home/Index')
-        ->has('hero.title')
+        ->has('slides')
         ->has('brands')
         ->has('categories')
         ->has('featured', 2)

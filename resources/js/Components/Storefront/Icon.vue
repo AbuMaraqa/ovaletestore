@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Small inline SVG icon set (stroke icons, currentColor) — no icon font on the storefront. */
-const props = defineProps<{ name: 'search' | 'cart' | 'menu' | 'close' | 'chevron' | 'globe' | 'check' | 'truck' | 'shield' | 'chat' | 'plus' | 'minus' | 'trash' | 'arrow' }>();
+const props = defineProps<{ name: 'search' | 'cart' | 'menu' | 'close' | 'chevron' | 'globe' | 'check' | 'truck' | 'shield' | 'chat' | 'plus' | 'minus' | 'trash' | 'arrow' | 'pause' | 'play' }>();
 
 const paths: Record<typeof props.name, string> = {
     search: 'M21 21l-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z',
@@ -17,6 +17,8 @@ const paths: Record<typeof props.name, string> = {
     minus: 'M5 12h14',
     trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
     arrow: 'M5 12h14m-6-6 6 6-6 6',
+    pause: 'M9 6v12M15 6v12',
+    play: 'M8 5.5v13l10.5-6.5L8 5.5Z',
 };
 </script>
 

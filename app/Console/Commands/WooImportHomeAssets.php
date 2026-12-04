@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\Home\StoreHeroImage;
 use App\Migration\Woo\RemoteImageDownloader;
 use App\Models\Category;
 use App\Settings\GeneralSettings;
@@ -10,6 +11,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Spatie\Image\Enums\Fit;
 use Spatie\Image\Image;
 use Throwable;
@@ -30,16 +32,16 @@ class WooImportHomeAssets extends Command
     private const SPOTLIGHT = ['2025/06/WhatsApp-Image-2025-05-20-at-9.43.53-PM.jpeg', '2025/06/WhatsApp-Image-2025-05-20-at-9.43.54-PM.jpeg',
         '2025/06/WhatsApp-Image-2025-05-20-at-9.44.03-PM.jpeg', '2025/07/WhatsApp-Image-2025-07-06-at-10.14.33-PM.jpeg'];
 
-    public function handle(RemoteImageDownloader $downloader, HomeSettings $home, GeneralSettings $general): int
+    public function handle(RemoteImageDownloader $downloader, StoreHeroImage $images, HomeSettings $home, GeneralSettings $general): int
     {
         $disk = Storage::disk('public');
 
         try {
-            $hero = [];
-            foreach ([960, 1920] as $width) {
-                $hero[(string) $width] = $this->optimize($downloader, self::HERO, "home/hero-{$width}.webp", $width);
-            }
-            $home->hero_image = $hero;
+            // The source hero becomes the first slider slide (texts come from the settings defaults / panel).
+            $hero = $images->fromPath($downloader->download(self::BASE.self::HERO)['path'], 'hero-'.Str::lower(Str::random(10)));
+            $first = $home->hero_slides[0] ?? ['key' => Str::lower(Str::random(12)), 'mobile_image' => [], 'title' => [], 'subtitle' => [], 'cta_label' => [], 'url' => null];
+            $images->delete($first['image'] ?? []);
+            $home->hero_slides = [['image' => $hero] + $first, ...array_slice($home->hero_slides, 1)];
 
             $home->brand_logos = collect(self::BRANDS)->values()
                 ->map(fn ($src, $i) => $this->optimize($downloader, $src, "home/brand-{$i}.webp", 320))->all();
@@ -61,7 +63,7 @@ class WooImportHomeAssets extends Command
             return self::FAILURE;
         }
 
-        $this->components->info('Homepage assets imported: hero (2 sizes), '.count(self::BRANDS).' brand logos, '.count(self::SPOTLIGHT).' spotlight images, logo.');
+        $this->components->info('Homepage assets imported: first slider photo, '.count(self::BRANDS).' brand logos, '.count(self::SPOTLIGHT).' spotlight images, logo.');
 
         return self::SUCCESS;
     }

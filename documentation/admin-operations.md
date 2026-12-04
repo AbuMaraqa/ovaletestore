@@ -187,9 +187,15 @@ Sales reps can add a company and correct its contact details from the POS (`pos.
 - **Product images on the add screen:** `MediaGallery` uploads each file as soon as it is picked (`POST admin/uploads`, one image per request, progress + per-file errors) to `App\Support\StagedUploads` (private disk, per-user folder); the product save sends only the ids (`uploads[]`, in the arranged order) and `AttachProductImages` moves them into the gallery. Unclaimed files are pruned hourly after 24 h. Search-engine overrides (robots, canonical, share image) are saved with the product (`seo.*`, `SaveSeoOverrides`); categories/brands keep their own card (`admin.seo.update`).
 - **Product page:** content (per language) → images → price & inventory (simple/variable switch; sale scheduling; stock; shipping with units; trader prices) → search engines; publishing + categories (chips with ★ main, tree with search) + brand on the side. "Save & add another" on the add screen.
 
-## Settings → Homepage (2026-11-28)
-- The homepage hero (photo, headline, text under it per language) is edited from **Settings → Homepage**
-  (`HomeSettings`, permission `settings.home`: admin + content manager). Run `php artisan permissions:sync` on deploy.
-- The photo is converted by `App\Actions\Home\StoreHeroImage` into WebP at 960 and 1920 px (never upscaled) under
-  fresh random names (no stale caches); the previous WebP files are deleted, the uploaded original is kept under
-  `home/originals`. Upload rules: JPG/PNG/WebP, ≥ 1200×700 px, ≤ 10 MB.
+## Settings → Homepage — slider (2026-12-04, replaces the single hero of 2026-11-28)
+- **Settings → Homepage** edits the homepage slider (`HomeSettings::$hero_slides`, permission `settings.home`: admin +
+  content manager): up to 8 ordered slides, each with a desktop photo, an optional portrait phone photo, optional
+  headline / text / button text per language, and a link (a store path `/ar/...` or an `https://` address; empty =
+  shop). A slide without a headline is a clickable banner (for designed images that already contain text). Saved by
+  `App\Actions\Home\SaveHeroSlides` (slides matched by `key`; photos of removed or replaced slides are deleted).
+- Photos: `App\Actions\Home\StoreHeroImage` writes WebP (q85) at 828/1280/1920/2560 px (phone photo 640/960/1280),
+  never upscaled, under fresh random names, **keyed by the real output width**. The old pipeline labelled a 1672 px
+  file `1920w`, and with `sizes=50vw` desktops downloaded the 960 px file and stretched it ~1.5× — the blurry hero
+  reported on 2026-12-04. Upload rules: desktop ≥ 1600×600 (recommend 2560×1120, subject in the centre), phone
+  ≥ 640×800 (recommend 1080×1350), JPG/PNG/WebP ≤ 10 MB. The editor warns when a saved photo is under 2000 px wide.
+- Settings migration `2026_12_04_120000_create_home_hero_slides` turns the old hero into slide 1 (re-keyed by real widths).

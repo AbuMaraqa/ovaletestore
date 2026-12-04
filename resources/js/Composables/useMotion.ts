@@ -6,6 +6,9 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 
 gsap.registerPlugin(ScrollTrigger);
 
+/** Components that animate outside `useGsap` (e.g. the homepage slider) take GSAP from here. */
+export { gsap };
+
 /**
  * Motion system for the storefront:
  *  - Lenis smooth scrolling driven by GSAP's ticker, so ScrollTrigger stays in perfect sync.
