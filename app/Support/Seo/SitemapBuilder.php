@@ -107,7 +107,7 @@ class SitemapBuilder
 
     private function pages(Sitemap $sitemap, string $locale): void
     {
-        $pages = ['storefront.home' => 1.0, 'storefront.shop' => 0.8, 'storefront.categories' => 0.8, 'storefront.brands' => 0.6,
+        $pages = ['storefront.home' => 1.0, 'storefront.shop' => 0.8, 'storefront.categories' => 0.8, 'storefront.offers' => 0.7, 'storefront.brands' => 0.6,
             'storefront.about' => 0.4, 'storefront.contact' => 0.4];
 
         foreach ($pages as $route => $priority) {

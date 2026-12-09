@@ -5,7 +5,7 @@ import { useTrans } from '@/Composables/useTrans';
 import type { CatalogFacets, CatalogFilterState } from '@/types/catalog';
 
 /** Filter panel (sidebar on desktop, drawer body on mobile). Emits a partial filter change. */
-const props = defineProps<{ facets: CatalogFacets; filters: CatalogFilterState; activeCategoryUrl: string | null }>();
+const props = defineProps<{ facets: CatalogFacets; filters: CatalogFilterState; activeCategoryUrl: string | null; hideSale?: boolean }>();
 const emit = defineEmits<{ change: [changes: Partial<CatalogFilterState>] }>();
 const { t } = useTrans();
 
@@ -95,7 +95,7 @@ function applyPrice(): void {
                 <span class="text-stone-700">{{ t('storefront.in_stock_only') }}</span>
                 <input type="checkbox" class="size-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500" :checked="filters.in_stock" @change="emit('change', { in_stock: !filters.in_stock })" />
             </label>
-            <label class="flex cursor-pointer items-center justify-between rounded-lg px-1.5 py-1.5 hover:bg-stone-100">
+            <label v-if="!hideSale" class="flex cursor-pointer items-center justify-between rounded-lg px-1.5 py-1.5 hover:bg-stone-100">
                 <span class="text-stone-700">{{ t('storefront.on_sale_only') }}</span>
                 <input type="checkbox" class="size-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500" :checked="filters.sale" @change="emit('change', { sale: !filters.sale })" />
             </label>

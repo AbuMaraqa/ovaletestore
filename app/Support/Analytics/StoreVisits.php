@@ -228,6 +228,7 @@ class StoreVisits
             'storefront.home' => 'common.home',
             'storefront.shop' => 'storefront.products',
             'storefront.categories' => 'storefront.categories_nav',
+            'storefront.offers' => 'storefront.offers',
             'storefront.brands' => 'storefront.brands',
             'storefront.about' => 'storefront.our_story',
             'storefront.contact' => 'storefront.contact_us',

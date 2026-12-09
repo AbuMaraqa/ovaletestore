@@ -42,6 +42,7 @@ Route::prefix(LaravelLocalization::setLocale())
             Route::get('/', Storefront\HomeController::class)->name('home');
             Route::get('/shop', [Storefront\CatalogController::class, 'index'])->name('shop');
             Route::get('/categories', [Storefront\CatalogController::class, 'categories'])->name('categories');
+            Route::get('/offers', [Storefront\CatalogController::class, 'offers'])->name('offers');
             Route::get('/product-category/{slug}', [Storefront\CatalogController::class, 'category'])->name('category');
             Route::get('/product/{slug}', [Storefront\ProductController::class, 'show'])->name('product');
             Route::get('/brands', [Storefront\CatalogController::class, 'brands'])->name('brands');

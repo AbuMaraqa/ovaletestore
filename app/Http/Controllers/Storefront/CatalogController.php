@@ -37,6 +37,26 @@ class CatalogController extends Controller
         return $this->render($request, $filters, null, $seo);
     }
 
+    /** Every product with a sale price that applies right now (the "offers" filter is fixed on). */
+    public function offers(Request $request): Response
+    {
+        $filters = ['on_sale' => true] + $this->filters($request);
+        $url = route('storefront.offers');
+
+        $seo = SeoData::make(__('storefront.offers'), __('storefront.offers_subtitle'))
+            ->forCurrentRoute(['page'])
+            ->breadcrumbs([
+                ['name' => __('common.home'), 'url' => route('storefront.home')],
+                ['name' => __('storefront.offers'), 'url' => $url],
+            ]);
+
+        if ($filters['q'] || $filters['sort'] !== 'newest' || $filters['in_stock'] || $filters['brand_ids'] || $filters['price_min'] !== null || $filters['price_max'] !== null) {
+            $seo->noindex();
+        }
+
+        return $this->render($request, $filters, null, $seo, offers: ['name' => __('storefront.offers'), 'url' => $url]);
+    }
+
     public function category(Request $request, string $slug): Response|RedirectResponse
     {
         $category = $this->resolveCategory($slug);
@@ -157,7 +177,7 @@ class CatalogController extends Controller
         return $logo ? ($logo->hasGeneratedConversion('thumb') ? $logo->getUrl('thumb') : $logo->getUrl()) : null;
     }
 
-    private function render(Request $request, array $filters, ?Category $category, SeoData $seo, ?array $brand = null): Response
+    private function render(Request $request, array $filters, ?Category $category, SeoData $seo, ?array $brand = null, ?array $offers = null): Response
     {
         return Inertia::render('Storefront/Catalog/Index', [
             'products' => ProductCardResource::collection($this->catalog->paginate($filters)),
@@ -167,6 +187,7 @@ class CatalogController extends Controller
                 'url' => route('storefront.category', ['slug' => $category->slug]),
             ] : null,
             'brand' => $brand,
+            'offers' => $offers,
             'facets' => $this->facets(),
             'filters' => [
                 'q' => $filters['q'],

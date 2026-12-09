@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import Icon from '@/Components/Storefront/Icon.vue';
+import MobileMenuGroup, { type MenuGroupItem } from '@/Components/Storefront/MobileMenuGroup.vue';
 import SocialIcon from '@/Components/Storefront/SocialIcon.vue';
 import { useCurrency } from '@/Composables/useCurrency';
 import { useLocale } from '@/Composables/useLocale';
@@ -10,31 +11,49 @@ import { useTrans } from '@/Composables/useTrans';
 import type { SharedProps } from '@/types';
 
 /**
- * Phone menu, the way the big stores do it: account on top, then a short list of large rows with a chevron
- * (categories are one row that opens the categories page — never a long list here), and the practical things at
- * the bottom: WhatsApp / call, language and currency.
+ * Phone menu, the way the big stores do it: account on top, a direct button to the offers page, then a short list
+ * of large rows. "Products" and "Categories" expand in place (accordion) to show their links; the practical things
+ * sit at the bottom: WhatsApp / call, language and currency.
  */
 const open = defineModel<boolean>('open', { required: true });
 
 const { t } = useTrans();
 const { current, available } = useLocale();
 const currency = useCurrency();
-const page = usePage<SharedProps>();
+const page = usePage<SharedProps & { nav_categories?: { id: number; name: string; url: string }[] }>();
 const site = computed(() => page.props.site);
 const user = computed(() => page.props.auth.user);
+const is = (...names: string[]) => names.some((name) => route().current(name));
+// Compare decoded paths: category slugs are Arabic, and either side may arrive percent-encoded.
+const path = (url: string) => decodeURI(new URL(url, window.location.origin).pathname);
+const currentUrl = computed(() => path(page.url));
 
-const links = computed(() => [
-    { label: t('common.home'), href: route('storefront.home'), active: route().current('storefront.home') },
-    { label: t('storefront.products'), href: route('storefront.shop'), active: route().current('storefront.shop') || route().current('storefront.product') },
-    { label: t('storefront.categories_nav'), href: route('storefront.categories'), active: route().current('storefront.categories') || route().current('storefront.category') },
-    { label: t('storefront.brands'), href: route('storefront.brands'), active: route().current('storefront.brands') || route().current('storefront.brand') },
-    { label: t('storefront.our_story'), href: route('storefront.about'), active: route().current('storefront.about') },
-    { label: t('storefront.contact_us'), href: route('storefront.contact'), active: route().current('storefront.contact') },
+const productLinks = computed<MenuGroupItem[]>(() => [
+    { label: t('storefront.all_products'), href: route('storefront.shop'), active: is('storefront.shop') },
+    { label: t('storefront.offers'), href: route('storefront.offers'), active: is('storefront.offers') },
+]);
+const categoryLinks = computed<MenuGroupItem[]>(() => [
+    ...(page.props.nav_categories ?? []).map((c) => ({ label: c.name, href: c.url, active: path(c.url) === currentUrl.value })),
+    { label: t('storefront.view_all_categories'), href: route('storefront.categories'), strong: true },
+]);
+const productsActive = computed(() => is('storefront.shop', 'storefront.product', 'storefront.offers'));
+const categoriesActive = computed(() => is('storefront.categories', 'storefront.category'));
+
+// One group open at a time; the group of the current page starts open so the visitor sees where they are.
+const expanded = ref<'products' | 'categories' | null>(null);
+const toggleGroup = (group: 'products' | 'categories', value: boolean) => (expanded.value = value ? group : null);
+
+const before = computed(() => [{ label: t('common.home'), href: route('storefront.home'), active: is('storefront.home') }]);
+const after = computed(() => [
+    { label: t('storefront.brands'), href: route('storefront.brands'), active: is('storefront.brands', 'storefront.brand') },
+    { label: t('storefront.our_story'), href: route('storefront.about'), active: is('storefront.about') },
+    { label: t('storefront.contact_us'), href: route('storefront.contact'), active: is('storefront.contact') },
 ]);
 
 watch(open, (value) => {
     document.documentElement.classList.toggle('overflow-hidden', value);
     lockScroll(value);
+    if (value) expanded.value = categoriesActive.value ? 'categories' : productsActive.value ? 'products' : null;
 });
 const off = router.on('start', () => (open.value = false));
 onBeforeUnmount(() => {
@@ -86,10 +105,44 @@ onBeforeUnmount(() => {
                         <Icon name="chevron" class="size-4 text-stone-400 rtl:-scale-x-100" />
                     </Link>
 
+                    <!-- Offers: straight to every product on sale -->
+                    <Link :href="route('storefront.offers')" class="btn-primary mt-3 h-12 w-full text-base font-bold" :aria-current="is('storefront.offers') ? 'page' : undefined">
+                        {{ t('storefront.offers') }}
+                        <Icon name="arrow" class="size-4 rtl:-scale-x-100" />
+                    </Link>
+
                     <!-- Main navigation -->
-                    <nav class="mt-4" :aria-label="t('storefront.main_navigation')">
+                    <nav class="mt-3" :aria-label="t('storefront.main_navigation')">
                         <ul class="divide-y divide-hairline">
-                            <li v-for="link in links" :key="link.href">
+                            <li v-for="link in before" :key="link.href">
+                                <Link
+                                    :href="link.href"
+                                    :class="['flex items-center justify-between py-4 text-lg font-bold transition', link.active ? 'text-brand-700' : 'text-cocoa hover:text-brand-700']"
+                                    :aria-current="link.active ? 'page' : undefined"
+                                >
+                                    {{ link.label }}
+                                    <Icon name="chevron" class="size-4 text-stone-400 rtl:-scale-x-100" />
+                                </Link>
+                            </li>
+                            <li>
+                                <MobileMenuGroup
+                                    :label="t('storefront.products')"
+                                    :items="productLinks"
+                                    :active="productsActive"
+                                    :open="expanded === 'products'"
+                                    @update:open="toggleGroup('products', $event)"
+                                />
+                            </li>
+                            <li>
+                                <MobileMenuGroup
+                                    :label="t('storefront.categories_nav')"
+                                    :items="categoryLinks"
+                                    :active="categoriesActive"
+                                    :open="expanded === 'categories'"
+                                    @update:open="toggleGroup('categories', $event)"
+                                />
+                            </li>
+                            <li v-for="link in after" :key="link.href">
                                 <Link
                                     :href="link.href"
                                     :class="['flex items-center justify-between py-4 text-lg font-bold transition', link.active ? 'text-brand-700' : 'text-cocoa hover:text-brand-700']"

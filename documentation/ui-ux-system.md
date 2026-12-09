@@ -16,7 +16,7 @@ Shared: `theme.css` — fonts + brand tokens.
 - `prefers-reduced-motion`: Lenis is not started and no GSAP context is created — content renders static.
 
 ## Homepage sections (same order as the original store)
-Hero (with search) → 4 USPs (global products, quality, exclusive offers, secure payment) → brand marquee → category rail with photos → featured products → coffee spotlight → best sellers (titled "Picked for you" until real sales data exists) → exclusive offers / latest deals (links to `/shop?sale=1`).
+Hero (with search) → 4 USPs (global products, quality, exclusive offers, secure payment) → brand marquee → category rail with photos → featured products → coffee spotlight → best sellers (titled "Picked for you" until real sales data exists) → exclusive offers / latest deals (links to the offers page `/offers`).
 
 ## RTL / LTR
 `<html dir>` from mcamara per locale. All layout uses logical utilities (`ms/me/ps/pe/start/end`, `rtl:` variants for directional icons and drawer slide direction). Prices, SKUs, phones are wrapped in `dir="ltr"` to avoid bidi scrambling.
@@ -54,6 +54,9 @@ Real logo upload (Settings → General), hero photography/banners, brand strip o
 - Shown in the footer (labelled number cards, WhatsApp, branches + one map that follows the selected branch — `StoreLocations.vue`) and on the contact page (the footer skips its map there). The map is a lazy `<iframe>`; CSP allows `frame-src https://www.google.com` only.
 
 ## Categories page & card heights (2026-11-24)
+- `/{locale}/offers` (`storefront.offers`): the catalog with the sale filter fixed on (live sales only, dates
+  respected); other filters/sorting still work, the "on sale only" checkbox and chip are hidden. Indexable, in the pages
+  sitemap; linked from the phone menu and the home offers section.
 - `/{locale}/categories` (`storefront.categories`): every active category with published products as a 4:3 image tile, product count, and a "N offers" badge linking to `?sale=1` (live sales only: dates respected). Arabic-aware quick filter (ignores diacritics, unifies ا/أ/إ/آ, ة/ه, ى/ي) with an empty state that offers a product search. Linked from the header mega-menu, mobile menu, home category rail and footer; in the pages sitemap (with brands).
 - Product cards are identical in height everywhere: fixed rows (category 1 line — always reserved, name 2 lines, price 1 line), `h-full` in grids and rails, image 6:5 and 40px button → shorter card.
 - `useTrans` replaces placeholders in one pass, longest name first (`:to` no longer breaks `:total` — "40tal" bug on the shop count).
@@ -86,9 +89,12 @@ Owner's brief: soft, professional, world-class — and **it must not look AI-gen
   Decorative (`aria-hidden`), runs only on screen, static with reduced motion.
 - **Pagination** (`Components/Storefront/Pagination.vue`): previous/next with arrows and a short window
   (1 … 4 5 6 … 22); phones show "Page 5 of 22". Page URLs keep every other query parameter.
-- **Phone menu** (`Components/Storefront/MobileMenu.vue`): account row on top, then six large rows with a chevron
-  (home, products, categories, brands, our story, contact) — categories is one row to the categories page, never a
-  long list in the drawer; WhatsApp / call buttons; language and currency as segmented controls at the bottom.
+- **Phone menu** (`Components/Storefront/MobileMenu.vue`): account row on top, an "Offers" button to `/offers`, then
+  large rows (home, products, categories, brands, our story, contact). Products and categories expand in place
+  (`MobileMenuGroup.vue`, accordion, one open at a time, the current page's group starts open): products → all
+  products / offers; categories → every top-level category (`nav_categories`) + "view all categories" (owner's
+  request 2026-12-09, replaces the earlier one-row-to-the-categories-page rule). WhatsApp / call buttons; language
+  and currency as segmented controls at the bottom.
   No country flags for languages (owner's decision, 2026-11-28): a language is shown by its native name.
 - **Scroll after navigation** (`syncScrollWithNavigation()` in `Composables/useMotion.ts`, used by
   `StorefrontLayout`): Lenis is halted when a visit starts and sent to the top when the new page arrives (unless the

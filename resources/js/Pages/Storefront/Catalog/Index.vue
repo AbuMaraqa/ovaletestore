@@ -14,6 +14,8 @@ const props = defineProps<{
     products: Paginated<ProductCard> & { meta: { total: number; from: number | null; to: number | null; links: PaginationLink[] } };
     category: { name: string; description: string | null; url: string } | null;
     brand: { name: string; description: string | null; url: string; logo: string | null } | null;
+    /** Set on the offers page: the sale filter is fixed on, so it is neither shown nor sent in the URL. */
+    offers: { name: string; url: string } | null;
     facets: CatalogFacets;
     filters: CatalogFilterState;
     sorts: string[];
@@ -23,11 +25,12 @@ const { t } = useTrans();
 const drawer = ref(false);
 watch(drawer, (open) => lockScroll(open));
 
-const baseUrl = computed(() => props.brand?.url ?? props.category?.url ?? route('storefront.shop'));
-const title = computed(() => props.brand?.name ?? props.category?.name ?? (props.filters.q ? t('storefront.results_for', { q: props.filters.q }) : t('storefront.shop')));
+const baseUrl = computed(() => props.offers?.url ?? props.brand?.url ?? props.category?.url ?? route('storefront.shop'));
+const title = computed(() => props.offers?.name ?? props.brand?.name ?? props.category?.name ?? (props.filters.q ? t('storefront.results_for', { q: props.filters.q }) : t('storefront.shop')));
 
 function apply(changes: Partial<CatalogFilterState>): void {
-    router.get(baseUrl.value, filtersToQuery({ ...props.filters, ...changes }), { preserveState: true, preserveScroll: true });
+    const next = { ...props.filters, ...changes, ...(props.offers ? { sale: false } : {}) };
+    router.get(baseUrl.value, filtersToQuery(next), { preserveState: true, preserveScroll: true });
 }
 
 /** Removable chips for every active filter. */
@@ -41,7 +44,7 @@ const chips = computed(() => {
     });
     if (f.price_min || f.price_max) list.push({ key: 'price', label: `${f.price_min ?? 0} – ${f.price_max ?? '∞'} ₪`, clear: { price_min: null, price_max: null } });
     if (f.in_stock) list.push({ key: 'stock', label: t('storefront.in_stock_only'), clear: { in_stock: false } });
-    if (f.sale) list.push({ key: 'sale', label: t('storefront.on_sale_only'), clear: { sale: false } });
+    if (f.sale && !props.offers) list.push({ key: 'sale', label: t('storefront.on_sale_only'), clear: { sale: false } });
     return list;
 });
 
@@ -71,7 +74,7 @@ const clearAll = () => apply({ q: null, brands: [], price_min: null, price_max: 
                 <!-- Sidebar (desktop) -->
                 <aside class="hidden lg:block">
                     <div class="sticky top-36">
-                        <CatalogFilters :facets="facets" :filters="filters" :active-category-url="category?.url ?? null" @change="apply" />
+                        <CatalogFilters :facets="facets" :filters="filters" :active-category-url="category?.url ?? null" :hide-sale="!!offers" @change="apply" />
                     </div>
                 </aside>
 
@@ -115,7 +118,7 @@ const clearAll = () => apply({ q: null, brands: [], price_min: null, price_max: 
 
                     <ProductGrid v-if="products.data.length" :products="products.data" :priority-count="6" with-sidebar class="mt-6" />
                     <div v-else class="py-24 text-center">
-                        <p class="text-stone-500">{{ t('storefront.empty_category') }}</p>
+                        <p class="text-stone-500">{{ offers && !chips.length ? t('storefront.offers_empty') : t('storefront.empty_category') }}</p>
                         <button v-if="chips.length" type="button" class="btn-ghost mt-6" @click="clearAll">{{ t('storefront.clear_filters') }}</button>
                     </div>
 
@@ -136,7 +139,7 @@ const clearAll = () => apply({ q: null, brands: [], price_min: null, price_max: 
                         <button type="button" class="inline-flex size-10 items-center justify-center rounded-full hover:bg-stone-100" :aria-label="t('common.close')" @click="drawer = false"><Icon name="close" class="size-5" /></button>
                     </div>
                     <div class="overflow-y-auto px-5 py-5" data-lenis-prevent>
-                        <CatalogFilters :facets="facets" :filters="filters" :active-category-url="category?.url ?? null" @change="apply" />
+                        <CatalogFilters :facets="facets" :filters="filters" :active-category-url="category?.url ?? null" :hide-sale="!!offers" @change="apply" />
                     </div>
                     <div class="border-t border-stone-200 p-4">
                         <button type="button" class="btn-primary h-12 w-full" @click="drawer = false">{{ t('storefront.products_count', { count: products.meta.total }) }}</button>

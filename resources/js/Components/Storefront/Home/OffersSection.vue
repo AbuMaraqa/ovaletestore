@@ -31,7 +31,7 @@ useGsap(root, ({ gsap }) => {
                     <h2 class="mt-3 text-4xl font-extrabold text-cocoa sm:text-5xl">{{ t('storefront.offers_title') }}</h2>
                     <p class="mt-3 max-w-md text-stone-600">{{ t('storefront.offers_text') }}</p>
                 </div>
-                <Link :href="`${route('storefront.shop')}?sale=1`" class="btn-primary h-12 px-7">
+                <Link :href="route('storefront.offers')" class="btn-primary h-12 px-7">
                     {{ t('storefront.view_offers') }}
                     <Icon name="arrow" class="size-4 rtl:-scale-x-100" />
                 </Link>
