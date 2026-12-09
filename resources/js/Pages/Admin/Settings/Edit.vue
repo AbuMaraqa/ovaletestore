@@ -10,6 +10,7 @@ import PhoneLinesEditor from '@/Components/Admin/Settings/PhoneLinesEditor.vue';
 import SeoSettingsFields from '@/Components/Admin/Settings/SeoSettingsFields.vue';
 import SmtpSettingsFields from '@/Components/Admin/Settings/SmtpSettingsFields.vue';
 import ErrorSummary from '@/Components/Forms/ErrorSummary.vue';
+import { settingsLabels, settingsSections } from '@/Components/Navigation/adminMenu';
 import FormField from '@/Components/Forms/FormField.vue';
 import KtButton from '@/Components/UI/KtButton.vue';
 import KtCard from '@/Components/UI/KtCard.vue';
@@ -21,6 +22,12 @@ import type { SharedProps } from '@/types';
 type Localized = Record<string, string>;
 const props = defineProps<{ group: 'general' | 'home' | 'contact' | 'store' | 'seo' | 'mail' | 'invoice'; groups: string[]; values: Record<string, any>; locales: string[] }>();
 const { t } = useTrans();
+
+// Tabs = the other settings of the same sidebar section only (online store vs. back office).
+const section = computed(() => Object.keys(settingsSections).find((key) => settingsSections[key].includes(props.group)) ?? 'system');
+const tabs = computed(() => settingsSections[section.value].filter((g) => props.groups.includes(g)));
+const pageTitle = computed(() => t(section.value === 'online_store' ? 'admin.online_store' : 'admin.settings'));
+const groupLabel = (g: string) => t(settingsLabels[g] ?? `admin.${g}`);
 
 /** File inputs are separate keys (logo/favicon/og_image); existing URLs are display-only. */
 const fill = (values?: Localized): Localized => Object.fromEntries(props.locales.map((l) => [l, values?.[l] ?? '']));
@@ -119,22 +126,23 @@ const dirFor = (l: string) => (l === 'en' ? 'ltr' : 'rtl');
 </script>
 
 <template>
-    <PageHeader :title="t('admin.settings')" />
+    <PageHeader :title="pageTitle" />
 
-    <div class="mb-6 flex gap-1 border-b border-border">
+    <div v-if="tabs.length > 1" class="mb-6 flex gap-1 overflow-x-auto border-b border-border">
         <Link
-            v-for="g in groups"
+            v-for="g in tabs"
             :key="g"
             :href="route('admin.settings.edit', g)"
-            :class="['px-4 py-2.5 text-sm font-medium', g === group ? 'border-b-2 border-primary text-primary' : 'text-muted-foreground hover:text-foreground']"
+            :class="['shrink-0 px-4 py-2.5 text-sm font-medium', g === group ? 'border-b-2 border-primary text-primary' : 'text-muted-foreground hover:text-foreground']"
+            :aria-current="g === group ? 'page' : undefined"
         >
-            {{ t(`admin.${g}`) }}
+            {{ groupLabel(g) }}
         </Link>
     </div>
 
     <form class="max-w-4xl" novalidate @submit.prevent="submit">
         <ErrorSummary class="mb-5" />
-        <KtCard :title="t(`admin.${group}`)">
+        <KtCard :title="groupLabel(group)">
             <div class="grid gap-5">
                 <template v-if="group === 'general'">
                     <div class="grid gap-5 md:grid-cols-3">

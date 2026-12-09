@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
-import { adminMenu, type MenuItem, type MenuLink } from '@/Components/Navigation/adminMenu';
+import { adminMenu, isMenuLinkActive as isLinkActive, type MenuItem, type MenuLink } from '@/Components/Navigation/adminMenu';
 import KtCollapse from '@/Components/UI/KtCollapse.vue';
 import KtIcon from '@/Components/UI/KtIcon.vue';
 import { useTrans } from '@/Composables/useTrans';
@@ -15,8 +15,6 @@ const page = usePage<SharedProps & { admin_badges: Record<string, number> | null
 const badge = (item: MenuItem) => (item.badge ? (page.props.admin_badges?.[item.badge] ?? 0) : 0);
 const { t } = useTrans();
 
-const isLinkActive = (link: MenuLink) =>
-    route().current(link.match) && (!link.params || Object.entries(link.params).every(([k, v]) => route().params[k] === v));
 const isItemActive = (item: MenuItem) => (item.children ? item.children.some(isLinkActive) : isLinkActive(item as MenuLink));
 
 const sections = computed(() => {

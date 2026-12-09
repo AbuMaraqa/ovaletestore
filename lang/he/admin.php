@@ -326,4 +326,15 @@ return [
     'slide_cta_placeholder' => 'להתחיל לקנות',
     'slide_url' => 'קישור השקופית',
     'slide_url_help' => 'הדביקו כתובת של עמוד בחנות (קטגוריה, מוצר, מותג). ריק פותח את עמוד החנות.',
+
+    // Sidebar (2026-12-09 structure)
+    'online_store' => 'החנות המקוונת',
+    'nav_people' => 'לקוחות וסוחרים',
+    'nav_system' => 'ניהול ומערכת',
+    'nav_home_slider' => 'דף הבית והסליידר',
+    'nav_store_settings' => 'הגדרות מכירה והזמנה',
+    'nav_contact' => 'יצירת קשר וסניפים',
+    'nav_seo' => 'מנועי חיפוש (SEO)',
+    'nav_identity' => 'זהות ושפות',
+    'nav_shipping' => 'משלוחים',
 ];

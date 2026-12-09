@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { adminMenu } from '@/Components/Navigation/adminMenu';
+import { adminMenu, isMenuLinkActive, type MenuLink } from '@/Components/Navigation/adminMenu';
 import UserAvatar from '@/Components/Common/UserAvatar.vue';
 import AdminNotifications from '@/Components/Navigation/AdminNotifications.vue';
 import AdminSearch from '@/Components/Navigation/AdminSearch.vue';
@@ -23,7 +23,7 @@ const user = computed(() => page.props.auth.user);
 const pending = computed(() => page.props.admin_badges?.pending_orders ?? 0);
 const title = computed(() => {
     const active = adminMenu.flatMap((s) => s.items).find((i) =>
-        i.children ? i.children.some((c) => route().current(c.match)) : i.match && route().current(i.match),
+        i.children ? i.children.some(isMenuLinkActive) : i.match && isMenuLinkActive(i as MenuLink),
     );
     return active ? t(active.label) : t('admin.dashboard');
 });

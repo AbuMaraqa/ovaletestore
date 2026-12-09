@@ -326,4 +326,15 @@ return [
     'slide_cta_placeholder' => 'Start shopping',
     'slide_url' => 'Slide link',
     'slide_url_help' => 'Paste the address of a store page (category, product, brand). Empty opens the shop page.',
+
+    // Sidebar (2026-12-09 structure)
+    'online_store' => 'Online store',
+    'nav_people' => 'Customers & traders',
+    'nav_system' => 'Administration',
+    'nav_home_slider' => 'Homepage & slider',
+    'nav_store_settings' => 'Selling & checkout',
+    'nav_contact' => 'Contact & branches',
+    'nav_seo' => 'Search engines (SEO)',
+    'nav_identity' => 'Brand & languages',
+    'nav_shipping' => 'Shipping & delivery',
 ];
