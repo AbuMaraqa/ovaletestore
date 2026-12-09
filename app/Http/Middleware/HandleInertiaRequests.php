@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Actions\Cart\ResolveCart;
 use App\Enums\OrderStatus;
 use App\Enums\TraderStatus;
+use App\Http\Resources\ImageResource;
 use App\Models\Category;
 use App\Models\Currency;
 use App\Models\Order;
@@ -123,11 +124,17 @@ class HandleInertiaRequests extends Middleware
 
             'nav_categories' => $area === 'storefront'
                 ? Inertia::once(fn () => Category::query()->active()->whereNull('parent_id')->ordered()
-                    ->with('translations')
+                    ->with(['translations', 'media'])
                     ->whereHas('products', fn ($q) => $q->published())
                     ->get()
-                    ->map(fn (Category $c) => ['id' => $c->id, 'name' => $c->name, 'url' => route('storefront.category', ['slug' => $c->slug])]))
-                    ->as("nav.{$locale}")
+                    ->map(fn (Category $c) => [
+                        'id' => $c->id,
+                        'name' => $c->name,
+                        'url' => route('storefront.category', ['slug' => $c->slug]),
+                        // Small thumbnail in the phone menu (the srcset lets the browser pick the 400w file).
+                        'image' => ($media = $c->getFirstMedia('image')) ? (new ImageResource($media))->resolve() : null,
+                    ]))
+                    ->as("nav.v2.{$locale}")
                 : [],
 
             // UI strings for the current locale, sent once and cached client-side.

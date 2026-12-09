@@ -8,7 +8,7 @@ import { useCurrency } from '@/Composables/useCurrency';
 import { useLocale } from '@/Composables/useLocale';
 import { lockScroll } from '@/Composables/useMotion';
 import { useTrans } from '@/Composables/useTrans';
-import type { SharedProps } from '@/types';
+import type { Image, SharedProps } from '@/types';
 
 /**
  * Phone menu, the way the big stores do it: account on top, a direct button to the offers page, then a short list
@@ -20,7 +20,7 @@ const open = defineModel<boolean>('open', { required: true });
 const { t } = useTrans();
 const { current, available } = useLocale();
 const currency = useCurrency();
-const page = usePage<SharedProps & { nav_categories?: { id: number; name: string; url: string }[] }>();
+const page = usePage<SharedProps & { nav_categories?: { id: number; name: string; url: string; image: Image | null }[] }>();
 const site = computed(() => page.props.site);
 const user = computed(() => page.props.auth.user);
 const is = (...names: string[]) => names.some((name) => route().current(name));
@@ -33,7 +33,7 @@ const productLinks = computed<MenuGroupItem[]>(() => [
     { label: t('storefront.offers'), href: route('storefront.offers'), active: is('storefront.offers') },
 ]);
 const categoryLinks = computed<MenuGroupItem[]>(() => [
-    ...(page.props.nav_categories ?? []).map((c) => ({ label: c.name, href: c.url, active: path(c.url) === currentUrl.value })),
+    ...(page.props.nav_categories ?? []).map((c) => ({ label: c.name, href: c.url, image: c.image, active: path(c.url) === currentUrl.value })),
     { label: t('storefront.view_all_categories'), href: route('storefront.categories'), strong: true },
 ]);
 const productsActive = computed(() => is('storefront.shop', 'storefront.product', 'storefront.offers'));
