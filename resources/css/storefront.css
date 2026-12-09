@@ -29,9 +29,11 @@
 }
 
 @layer base {
+    /* No `scroll-behavior: smooth` here: Lenis already smooths wheel and anchor scrolling, and the CSS rule turned
+       the instant jump to the top on page changes into a ~0.6 s glide over the new page's still-hidden
+       [data-reveal] cards — an empty white screen after tapping the logo (2026-12-09). */
     html {
         -webkit-tap-highlight-color: transparent;
-        scroll-behavior: smooth;
     }
     body {
         @apply bg-cream text-cocoa antialiased;

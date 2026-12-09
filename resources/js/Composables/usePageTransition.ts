@@ -9,14 +9,22 @@ const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion:
 /**
  * GSAP page transitions for Inertia visits, shared by every layout:
  *  - a top progress bar that sprints, then crawls, then completes (any visit that takes > 120 ms);
- *  - on real page changes (GET, not preserving state): the content dims while loading, a small loading
- *    badge appears if it takes > 700 ms, and the new page eases in.
+ *  - on real page changes (GET, not preserving state): the content dims while loading (`dim` < 1), a small
+ *    loading badge appears if it takes > 700 ms, and the new page eases in from `enterFrom` opacity.
+ *    The storefront keeps both at 1: on its light background a faded page reads as a white veil over the
+ *    products (owner's report, 2026-12-09), so there the new page only settles into place.
  * Polling, prefetching and partial reloads never trigger it; filter/sort visits show only the bar.
  * Reduced motion: the bar and badge still appear, without movement.
  */
-export function usePageTransition(bar: Ref<HTMLElement | null>, badge: Ref<HTMLElement | null>, contentSelector: string, options: { dim?: number; rise?: number } = {}) {
+export function usePageTransition(
+    bar: Ref<HTMLElement | null>,
+    badge: Ref<HTMLElement | null>,
+    contentSelector: string,
+    options: { dim?: number; rise?: number; enterFrom?: number } = {},
+) {
     const dim = options.dim ?? 0.6;
     const rise = options.rise ?? 10;
+    const enterFrom = options.enterFrom ?? 0;
     const badgeVisible = ref(false);
     let gsap: typeof Gsap | null = null;
     let active = false;
@@ -49,7 +57,7 @@ export function usePageTransition(bar: Ref<HTMLElement | null>, badge: Ref<HTMLE
         const main = content();
         if (main) {
             main.setAttribute('aria-busy', 'true');
-            g.to(main, { opacity: dim, duration: instant ? 0 : 0.3, ease: 'power1.out' });
+            if (dim < 1) g.to(main, { opacity: dim, duration: instant ? 0 : 0.3, ease: 'power1.out' });
         }
         badgeTimer = window.setTimeout(() => {
             if (!active || !badge.value) return;
@@ -66,7 +74,7 @@ export function usePageTransition(bar: Ref<HTMLElement | null>, badge: Ref<HTMLE
         if (!main) return;
         gsap.killTweensOf(main);
         if (reducedMotion()) gsap.set(main, { clearProps: 'opacity' });
-        else gsap.fromTo(main, { opacity: 0, y: rise }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out', clearProps: 'opacity,transform' });
+        else gsap.fromTo(main, { opacity: enterFrom, y: rise }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out', clearProps: 'opacity,transform' });
     }
 
     function end(): void {

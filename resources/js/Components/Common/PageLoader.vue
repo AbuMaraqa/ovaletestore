@@ -16,7 +16,7 @@ const page = usePage<SharedProps>();
 const { t } = useTrans();
 const bar = ref<HTMLElement | null>(null);
 const badge = ref<HTMLElement | null>(null);
-const { badgeVisible } = usePageTransition(bar, badge, props.content, props.tone === 'admin' ? { dim: 0.7, rise: 6 } : { dim: 0.6, rise: 10 });
+const { badgeVisible } = usePageTransition(bar, badge, props.content, props.tone === 'admin' ? { dim: 0.7, rise: 6 } : { dim: 1, rise: 6, enterFrom: 1 });
 
 const logo = computed(() => page.props.site?.logo ?? null);
 const initial = computed(() => (page.props.site?.name ?? '').trim().charAt(0));
