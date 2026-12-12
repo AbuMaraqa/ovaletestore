@@ -27,8 +27,8 @@ class StorePolicy implements Preset
             ->add(Directive::FRAME_ANCESTORS, Keyword::SELF)
             // Store-location maps (Google Maps embed, no API key / no script on our pages).
             ->add(Directive::FRAME, 'https://www.google.com')
-            ->add(Directive::IMG, [Keyword::SELF, 'data:', 'blob:'])
-            ->add(Directive::MEDIA, Keyword::SELF)
+            ->add(Directive::IMG, [Keyword::SELF, 'data:', 'blob:', ...$this->mediaOrigins()])
+            ->add(Directive::MEDIA, [Keyword::SELF, ...$this->mediaOrigins()])
             ->add(Directive::OBJECT, Keyword::NONE)
             ->add(Directive::SCRIPT, Keyword::SELF)
             ->add(Directive::STYLE, Keyword::SELF)
@@ -45,6 +45,26 @@ class StorePolicy implements Preset
         if (app()->isProduction()) {
             $policy->add(Directive::UPGRADE_INSECURE_REQUESTS, Value::NO_VALUE);
         }
+    }
+
+    /**
+     * Uploaded media URLs are absolute and built from APP_URL / the public disk url (e.g. https://ovaletestore.com),
+     * while the page may be opened on another host of the same site (https://www.ovaletestore.com): 'self' alone
+     * then blocks every product/brand photo. Allow those configured origins explicitly.
+     *
+     * @return list<string>
+     */
+    private function mediaOrigins(): array
+    {
+        $origins = [];
+        foreach ([config('app.url'), config('filesystems.disks.public.url')] as $url) {
+            $parts = parse_url((string) $url);
+            if (! empty($parts['scheme']) && ! empty($parts['host'])) {
+                $origins[] = $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+            }
+        }
+
+        return array_values(array_unique($origins));
     }
 
     private function tracksAnalytics(): bool

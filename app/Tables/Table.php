@@ -208,12 +208,13 @@ abstract class Table
     {
         $filters = [];
         if ($this->hasSearch()) {
+            // delimiter(''): the search box is free text — never split "Lotus, Biscoff" into an array (was a 500).
             $filters[] = AllowedFilter::callback('search', function (Builder $q, $term): void {
-                $term = trim((string) $term);
+                $term = trim(is_scalar($term) ? (string) $term : '');
                 if (mb_strlen($term) >= 1) {
                     $q->where(fn (Builder $w) => $this->search($w, $term));
                 }
-            });
+            })->delimiter('');
         }
         foreach ($this->filters() as $filter) {
             array_push($filters, ...$filter->allowed());

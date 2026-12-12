@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleLegacyRedirects;
+use App\Http\Middleware\RedirectToCanonicalHost;
 use App\Http\Middleware\RedirectToLocalePrefix;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ErrorPage;
@@ -22,8 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Runs before routing: unprefixed page URLs → 301 to /ar/...
-        $middleware->prepend(RedirectToLocalePrefix::class);
+        // Runs before routing: www.<APP_URL host> → 301 to APP_URL; unprefixed page URLs → 301 to /ar/...
+        $middleware->prepend([RedirectToCanonicalHost::class, RedirectToLocalePrefix::class]);
 
         $middleware->web(
             prepend: [HandleLegacyRedirects::class],
