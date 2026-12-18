@@ -41,6 +41,21 @@ class Product extends Model implements HasMedia, Sitemapable, TranslatableContra
 
     protected $fillable = ['type', 'status', 'brand_id', 'is_featured', 'sort_order', 'source_id', 'published_at'];
 
+    /**
+     * A deleted product is only soft-deleted, so its variants stay behind — and with them the SKU and
+     * barcode, which are unique across the table. Release them, or staff can never re-enter the same
+     * code on a new product. Orders keep their own SKU snapshot; the activity log keeps the old values.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Product $product): void {
+            $product->variants()
+                ->where(fn (Builder $q) => $q->whereNotNull('sku')->orWhereNotNull('barcode'))
+                ->get()
+                ->each(fn (ProductVariant $variant) => $variant->update(['sku' => null, 'barcode' => null]));
+        });
+    }
+
     protected function casts(): array
     {
         return [

@@ -81,3 +81,22 @@ it('answers malformed input with validation errors, not a server error', functio
         'variants' => [['regular_price' => '10.00', 'stock_status' => 'in_stock']],
     ])->assertStatus(302)->assertSessionHasErrors(['category_ids', 'attributes.0.attribute_id']);
 });
+
+it('lets a new product reuse the SKU and barcode of a deleted one', function () {
+    $simple = fn (string $name) => [
+        'type' => 'simple', 'status' => 'published',
+        'translations' => ['ar' => ['name' => $name]],
+        'variants' => [['sku' => 'SKU-REUSED', 'barcode' => '7290010402038', 'regular_price' => '10.00', 'stock_status' => 'in_stock']],
+    ];
+    $this->post(route('admin.products.store'), $simple('منتج قديم'))->assertSessionHasNoErrors();
+    $old = Product::query()->latest('id')->first();
+
+    $this->delete(route('admin.products.destroy', $old))->assertRedirect();
+    expect($old->variants()->first()->only(['sku', 'barcode']))->toBe(['sku' => null, 'barcode' => null]);
+
+    $this->post(route('admin.products.store'), $simple('منتج جديد'))->assertSessionHasNoErrors();
+    $new = Product::query()->latest('id')->first();
+
+    expect($new->id)->not->toBe($old->id)
+        ->and($new->variants()->first()->only(['sku', 'barcode']))->toBe(['sku' => 'SKU-REUSED', 'barcode' => '7290010402038']);
+});
